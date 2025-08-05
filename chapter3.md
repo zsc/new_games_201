@@ -13,80 +13,301 @@ $$-\nabla \cdot \boldsymbol{\sigma} = \mathbf{f} \quad \text{在 } \Omega \text{
 
 其中 $\boldsymbol{\sigma}$ 是Cauchy应力张量，$\mathbf{f}$ 是体力密度（如重力）。这个方程表达了每个物质点的力平衡：应力的散度加上体力等于零（静力学情况）。
 
-边界 $\partial\Omega = \Gamma_u \cup \Gamma_t$ 分为两部分，分别施加：
+#### 张量记号与指标表示
+
+为了更清晰地理解推导过程，我们同时给出张量和指标表示。平衡方程的分量形式为：
+$$-\frac{\partial \sigma_{ij}}{\partial x_j} = f_i, \quad i,j = 1,2,3$$
+
+这里采用Einstein求和约定：重复指标表示求和。应力张量的对称性 $\sigma_{ij} = \sigma_{ji}$ 源于角动量守恒。
+
+边界 $\partial\Omega = \Gamma_u \cup \Gamma_t$ 分为两部分，满足 $\Gamma_u \cap \Gamma_t = \emptyset$：
 - 位移边界条件（Dirichlet）：$\mathbf{u} = \overline{\mathbf{u}}$ 在 $\Gamma_u$ 上
 - 力边界条件（Neumann）：$\boldsymbol{\sigma} \cdot \mathbf{n} = \overline{\mathbf{t}}$ 在 $\Gamma_t$ 上
 
-其中 $\mathbf{n}$ 是外法向量，$\overline{\mathbf{t}}$ 是施加的表面力。
+其中 $\mathbf{n}$ 是外法向量，$\overline{\mathbf{t}}$ 是施加的表面力（牵引力）。力边界条件的分量形式：
+$$\sigma_{ij} n_j = \overline{t}_i$$
+
+#### 函数空间的选择
 
 **弱形式推导的核心思想**：将强形式方程乘以一个任意的测试函数（也称虚位移）$\mathbf{v} \in \mathcal{V}$，其中函数空间：
 $$\mathcal{V} = \{\mathbf{v} : \mathbf{v} \in H^1(\Omega), \mathbf{v} = \mathbf{0} \text{ 在 } \Gamma_u \text{ 上}\}$$
 
-这里 $H^1(\Omega)$ 是Sobolev空间，包含所有平方可积且一阶导数平方可积的函数。
+这里 $H^1(\Omega)$ 是Sobolev空间，定义为：
+$$H^1(\Omega) = \left\{\mathbf{v} : \int_\Omega |\mathbf{v}|^2 \, d\Omega < \infty, \int_\Omega |\nabla \mathbf{v}|^2 \, d\Omega < \infty \right\}$$
+
+选择这个空间的物理意义：
+- 函数本身平方可积：保证位移场具有有限的动能
+- 导数平方可积：保证应变能有限
+- 在 $\Gamma_u$ 上为零：满足位移边界条件的齐次化
+
+#### 分部积分与弱形式
 
 将平衡方程乘以测试函数并在域内积分：
 $$-\int_\Omega \mathbf{v} \cdot (\nabla \cdot \boldsymbol{\sigma}) \, d\Omega = \int_\Omega \mathbf{v} \cdot \mathbf{f} \, d\Omega$$
 
+左端的指标形式：
+$$-\int_\Omega v_i \frac{\partial \sigma_{ij}}{\partial x_j} \, d\Omega$$
+
 应用分部积分公式（格林公式的张量形式）：
 $$\int_\Omega \mathbf{v} \cdot (\nabla \cdot \boldsymbol{\sigma}) \, d\Omega = -\int_\Omega \nabla \mathbf{v} : \boldsymbol{\sigma} \, d\Omega + \int_{\partial\Omega} \mathbf{v} \cdot (\boldsymbol{\sigma} \cdot \mathbf{n}) \, d\Gamma$$
 
-这里使用了双点积运算 $\nabla \mathbf{v} : \boldsymbol{\sigma} = \sum_{i,j} \frac{\partial v_i}{\partial x_j} \sigma_{ij}$。
+推导细节（以分量形式）：
+$$\int_\Omega v_i \frac{\partial \sigma_{ij}}{\partial x_j} \, d\Omega = -\int_\Omega \frac{\partial v_i}{\partial x_j} \sigma_{ij} \, d\Omega + \int_{\partial\Omega} v_i \sigma_{ij} n_j \, d\Gamma$$
 
-代入并利用测试函数在 $\Gamma_u$ 上为零的性质：
+这里使用了双点积（双重收缩）运算：
+$$\nabla \mathbf{v} : \boldsymbol{\sigma} = \frac{\partial v_i}{\partial x_j} \sigma_{ij} = \text{tr}(\nabla \mathbf{v}^T \boldsymbol{\sigma})$$
+
+#### 边界条件的处理
+
+由于边界分为两部分 $\partial\Omega = \Gamma_u \cup \Gamma_t$，边界积分可以分解：
+$$\int_{\partial\Omega} \mathbf{v} \cdot (\boldsymbol{\sigma} \cdot \mathbf{n}) \, d\Gamma = \int_{\Gamma_u} \mathbf{v} \cdot (\boldsymbol{\sigma} \cdot \mathbf{n}) \, d\Gamma + \int_{\Gamma_t} \mathbf{v} \cdot (\boldsymbol{\sigma} \cdot \mathbf{n}) \, d\Gamma$$
+
+关键观察：
+1. 在 $\Gamma_u$ 上：$\mathbf{v} = \mathbf{0}$（测试函数的定义），因此第一项为零
+2. 在 $\Gamma_t$ 上：$\boldsymbol{\sigma} \cdot \mathbf{n} = \overline{\mathbf{t}}$（自然边界条件）
+
+代入得到弱形式的最终表达：
 $$\int_\Omega \nabla \mathbf{v} : \boldsymbol{\sigma} \, d\Omega = \int_\Omega \mathbf{v} \cdot \mathbf{f} \, d\Omega + \int_{\Gamma_t} \mathbf{v} \cdot \overline{\mathbf{t}} \, d\Gamma$$
 
-这就是弹性力学的弱形式，也称为虚功原理：内部虚功等于外部虚功。
+#### 虚功原理的物理解释
+
+这个方程可以解释为虚功原理：
+- 左端：内力在虚应变 $\nabla \mathbf{v}$ 上做的虚功（内部虚功）
+- 右端第一项：体力在虚位移 $\mathbf{v}$ 上做的虚功
+- 右端第二项：表面力在虚位移 $\mathbf{v}$ 上做的虚功
+
+虚功原理表明：**对于平衡状态，内部虚功等于外部虚功**。
+
+#### 弱形式的优势
+
+1. **降低光滑性要求**：
+   - 强形式需要 $\boldsymbol{\sigma} \in C^1$（应力场一阶连续可微）
+   - 弱形式只需要 $\mathbf{u} \in H^1$（位移场平方可积且导数平方可积）
+
+2. **自然边界条件**：
+   - Neumann边界条件自动满足，无需显式施加
+   - 这是变分方法的本质特征
+
+3. **能量守恒**：
+   - 弱形式自然保证了能量守恒
+   - 这对于数值方法的稳定性至关重要
+
+4. **适合数值离散**：
+   - 为有限元等数值方法提供了理想的出发点
+   - 允许使用简单的分片多项式逼近
 
 ### 3.1.2 变分原理与能量最小化
 
-弱形式等价于最小势能原理。对于超弹性材料，系统的总势能泛函为：
+弱形式等价于最小势能原理。这种等价性不仅提供了有限元方法的理论基础，还为数值算法的设计和分析提供了重要工具。
+
+#### 总势能泛函的构造
+
+对于超弹性材料，系统的总势能泛函为：
 $$\Pi(\mathbf{u}) = \int_\Omega \Psi(\mathbf{F}) \, d\Omega - \int_\Omega \mathbf{u} \cdot \mathbf{f} \, d\Omega - \int_{\Gamma_t} \mathbf{u} \cdot \overline{\mathbf{t}} \, d\Gamma$$
 
 其中：
 - $\Psi(\mathbf{F})$ 是应变能密度函数，依赖于变形梯度 $\mathbf{F} = \mathbf{I} + \nabla \mathbf{u}$
-- 第一项是内能（弹性势能）
-- 第二、三项是外力势能
+- 第一项是内能（弹性势能）$U = \int_\Omega \Psi \, d\Omega$
+- 第二、三项是外力势能 $W = -\int_\Omega \mathbf{u} \cdot \mathbf{f} \, d\Omega - \int_{\Gamma_t} \mathbf{u} \cdot \overline{\mathbf{t}} \, d\Gamma$
+
+总势能可以写作：$\Pi = U + W$
+
+#### 线弹性材料的应变能密度
 
 对于线弹性材料，应变能密度函数为：
 $$\Psi = \frac{1}{2} \boldsymbol{\varepsilon} : \mathbb{C} : \boldsymbol{\varepsilon} = \frac{1}{2} \lambda (\text{tr}\boldsymbol{\varepsilon})^2 + \mu \boldsymbol{\varepsilon} : \boldsymbol{\varepsilon}$$
 
-其中 $\boldsymbol{\varepsilon} = \frac{1}{2}(\nabla \mathbf{u} + \nabla \mathbf{u}^T)$ 是线性应变张量，$\lambda$ 和 $\mu$ 是Lamé常数。
+其中：
+- $\boldsymbol{\varepsilon} = \frac{1}{2}(\nabla \mathbf{u} + \nabla \mathbf{u}^T)$ 是线性（无穷小）应变张量
+- $\mathbb{C}$ 是四阶弹性张量
+- $\lambda$ 和 $\mu$ 是Lamé常数，与工程常数的关系：
+  $$\lambda = \frac{E\nu}{(1+\nu)(1-2\nu)}, \quad \mu = \frac{E}{2(1+\nu)}$$
+  
+指标形式的应变能密度：
+$$\Psi = \frac{1}{2} C_{ijkl} \varepsilon_{ij} \varepsilon_{kl}$$
 
-平衡位形对应于势能的驻点：
+对于各向同性材料：
+$$C_{ijkl} = \lambda \delta_{ij} \delta_{kl} + \mu (\delta_{ik} \delta_{jl} + \delta_{il} \delta_{jk})$$
+
+#### 驻点条件与第一变分
+
+平衡位形对应于势能的驻点。设 $\mathbf{u}$ 是真实位移，$\delta \mathbf{u} \in \mathcal{V}$ 是任意容许变分（满足齐次边界条件），则：
 $$\delta \Pi = \frac{d}{d\epsilon}\Pi(\mathbf{u} + \epsilon \delta \mathbf{u})\bigg|_{\epsilon=0} = 0 \quad \forall \delta \mathbf{u} \in \mathcal{V}$$
 
-计算变分：
-$$\delta \Pi = \int_\Omega \frac{\partial \Psi}{\partial \mathbf{F}} : \nabla \delta \mathbf{u} \, d\Omega - \int_\Omega \delta \mathbf{u} \cdot \mathbf{f} \, d\Omega - \int_{\Gamma_t} \delta \mathbf{u} \cdot \overline{\mathbf{t}} \, d\Gamma$$
+计算第一变分（Gâteaux导数）：
 
-利用应力-应变关系 $\boldsymbol{\sigma} = \frac{\partial \Psi}{\partial \mathbf{F}}$（对于小变形情况），我们恢复了弱形式方程。
+**内能的变分**：
+$$\delta U = \int_\Omega \frac{\partial \Psi}{\partial \boldsymbol{\varepsilon}} : \delta \boldsymbol{\varepsilon} \, d\Omega$$
+
+其中 $\delta \boldsymbol{\varepsilon} = \frac{1}{2}(\nabla \delta \mathbf{u} + \nabla \delta \mathbf{u}^T)$ 是应变的变分。
+
+对于线弹性材料：
+$$\frac{\partial \Psi}{\partial \boldsymbol{\varepsilon}} = \mathbb{C} : \boldsymbol{\varepsilon} = \boldsymbol{\sigma}$$
+
+因此：
+$$\delta U = \int_\Omega \boldsymbol{\sigma} : \delta \boldsymbol{\varepsilon} \, d\Omega = \int_\Omega \boldsymbol{\sigma} : \nabla \delta \mathbf{u} \, d\Omega$$
+
+这里利用了应力张量的对称性：$\boldsymbol{\sigma} : \delta \boldsymbol{\varepsilon} = \boldsymbol{\sigma} : \nabla \delta \mathbf{u}$。
+
+**外力势能的变分**：
+$$\delta W = -\int_\Omega \delta \mathbf{u} \cdot \mathbf{f} \, d\Omega - \int_{\Gamma_t} \delta \mathbf{u} \cdot \overline{\mathbf{t}} \, d\Gamma$$
+
+**总变分**：
+$$\delta \Pi = \int_\Omega \boldsymbol{\sigma} : \nabla \delta \mathbf{u} \, d\Omega - \int_\Omega \delta \mathbf{u} \cdot \mathbf{f} \, d\Omega - \int_{\Gamma_t} \delta \mathbf{u} \cdot \overline{\mathbf{t}} \, d\Gamma = 0$$
+
+这正是我们之前推导的弱形式！
+
+#### 二阶变分与稳定性
+
+稳定平衡要求势能取极小值，即二阶变分为正：
+$$\delta^2 \Pi = \int_\Omega \delta \boldsymbol{\varepsilon} : \mathbb{C} : \delta \boldsymbol{\varepsilon} \, d\Omega > 0 \quad \forall \delta \mathbf{u} \neq \mathbf{0}$$
+
+这等价于弹性张量 $\mathbb{C}$ 的正定性。对于各向同性材料，正定性条件为：
+$$\mu > 0, \quad 3\lambda + 2\mu > 0$$
+
+或用工程常数表示：
+$$E > 0, \quad -1 < \nu < 0.5$$
+
+#### 非线性问题的能量泛函
+
+对于有限变形（几何非线性），应变能密度依赖于变形梯度 $\mathbf{F} = \nabla \mathbf{X} + \nabla \mathbf{u}$：
+$$\Pi(\mathbf{u}) = \int_{\Omega_0} \Psi(\mathbf{F}) \, dV - \int_{\Omega_0} \mathbf{u} \cdot \mathbf{f}_0 \, dV - \int_{\Gamma_{t0}} \mathbf{u} \cdot \overline{\mathbf{t}}_0 \, dA$$
+
+注意积分是在参考构型 $\Omega_0$ 上进行的。常用的超弹性模型包括：
+
+**Neo-Hookean模型**：
+$$\Psi = \frac{\mu}{2}(I_1 - 3) - \mu \ln J + \frac{\lambda}{2}(\ln J)^2$$
+
+其中 $I_1 = \text{tr}(\mathbf{F}^T\mathbf{F})$，$J = \det(\mathbf{F})$。
+
+**St. Venant-Kirchhoff模型**：
+$$\Psi = \frac{\lambda}{2}(\text{tr}\mathbf{E})^2 + \mu \mathbf{E} : \mathbf{E}$$
+
+其中 $\mathbf{E} = \frac{1}{2}(\mathbf{F}^T\mathbf{F} - \mathbf{I})$ 是Green-Lagrange应变。
+
+#### 最小原理的唯一性
+
+**定理**（最小势能原理）：在所有满足位移边界条件的容许位移场中，真实位移场使总势能取最小值。
+
+**证明要点**：
+1. 对于线弹性问题，势能泛函是严格凸的
+2. 凸泛函的驻点唯一且为全局最小值
+3. 存在性由Lax-Milgram定理保证
 
 **重要性质**：
-1. 对于线弹性问题，势能泛函是二次的，因此驻点唯一且为全局最小值
-2. 对于非线性问题，可能存在多个驻点，需要考虑稳定性
-3. 最小势能原理提供了FEM的理论基础和误差估计框架
+1. **线弹性问题**：势能泛函是二次的，Hessian矩阵（刚度矩阵）正定，解唯一
+2. **非线性问题**：可能存在多个驻点（分叉、屈曲），需要稳定性分析
+3. **路径无关性**：保守系统中，势能只依赖于当前构型，与加载路径无关
+
+#### 互补能原理
+
+除了最小势能原理，还存在基于应力的互补能原理：
+
+**余能泛函**：
+$$\Pi^*(\boldsymbol{\sigma}) = \int_\Omega \Psi^*(\boldsymbol{\sigma}) \, d\Omega - \int_{\Gamma_u} (\boldsymbol{\sigma} \cdot \mathbf{n}) \cdot \overline{\mathbf{u}} \, d\Gamma$$
+
+其中 $\Psi^*$ 是余能密度，通过Legendre变换得到：
+$$\Psi^*(\boldsymbol{\sigma}) = \boldsymbol{\sigma} : \boldsymbol{\varepsilon} - \Psi(\boldsymbol{\varepsilon})$$
+
+对于线弹性材料：
+$$\Psi^* = \frac{1}{2} \boldsymbol{\sigma} : \mathbb{S} : \boldsymbol{\sigma}$$
+
+其中 $\mathbb{S} = \mathbb{C}^{-1}$ 是柔度张量。
+
+#### 误差估计与收敛性
+
+最小势能原理为有限元误差估计提供了基础：
+
+**Céa引理**：设 $\mathbf{u}$ 是精确解，$\mathbf{u}^h$ 是有限元解，则：
+$$\|\mathbf{u} - \mathbf{u}^h\|_E \leq C \inf_{\mathbf{v}^h \in \mathcal{V}^h} \|\mathbf{u} - \mathbf{v}^h\|_E$$
+
+其中 $\|\cdot\|_E$ 是能量范数：
+$$\|\mathbf{v}\|_E^2 = \int_\Omega \nabla \mathbf{v} : \mathbb{C} : \nabla \mathbf{v} \, d\Omega$$
+
+这表明有限元解是真实解在有限元空间中的最佳逼近（在能量范数意义下）。
 
 ### 3.1.3 离散化与形函数
 
-有限元离散化的核心是用有限维空间逼近无限维函数空间。将域 $\Omega$ 划分为 $n_e$ 个非重叠单元：
+有限元离散化的核心是用有限维空间逼近无限维函数空间。这个过程涉及网格生成、形函数构造、数值积分和矩阵组装等关键步骤。
+
+#### 网格离散化
+
+将连续域 $\Omega$ 划分为 $n_e$ 个非重叠单元：
 $$\Omega = \bigcup_{e=1}^{n_e} \Omega_e, \quad \Omega_i \cap \Omega_j = \emptyset \text{ if } i \neq j$$
+
+网格需要满足的条件：
+1. **完备性**：所有单元覆盖整个域，无遗漏
+2. **相容性**：相邻单元在公共边界上的节点匹配
+3. **正则性**：单元形状不过度扭曲，满足最小角度要求
+
+#### 形函数的构造
 
 在每个单元内，位移场用形函数插值表示：
 $$\mathbf{u}^h(\mathbf{x}) = \sum_{i=1}^{n} N_i(\mathbf{x}) \mathbf{u}_i$$
 
+形函数的基本性质：
+1. **插值性（Kronecker性质）**：
+   $$N_i(\mathbf{x}_j) = \delta_{ij} = \begin{cases} 1 & \text{if } i = j \\ 0 & \text{if } i \neq j \end{cases}$$
+
+2. **单位分解（完备性）**：
+   $$\sum_{i=1}^{n} N_i(\mathbf{x}) = 1 \quad \forall \mathbf{x} \in \Omega$$
+   
+   这保证了刚体运动的精确表示。
+
+3. **紧支撑性（局部性）**：
+   $$\text{supp}(N_i) = \bigcup_{e \in \mathcal{E}_i} \Omega_e$$
+   
+   其中 $\mathcal{E}_i$ 是包含节点 $i$ 的单元集合。
+
+4. **连续性要求**：
+   - $C^0$ 连续：位移场连续（基本要求）
+   - 高阶连续性：某些问题（如板壳）需要 $C^1$ 或更高
+
+#### 单元形函数的具体构造
+
+**一维线性单元**（2节点）：
+$$N_1(\xi) = \frac{1-\xi}{2}, \quad N_2(\xi) = \frac{1+\xi}{2}, \quad \xi \in [-1,1]$$
+
+**二维双线性单元**（4节点）：
+$$N_i(\xi,\eta) = \frac{1}{4}(1 + \xi_i\xi)(1 + \eta_i\eta)$$
+
+其中 $(\xi_i, \eta_i)$ 是节点 $i$ 在参考单元中的坐标。
+
+**拉格朗日多项式基**：
+对于 $p$ 阶单元，形函数通过拉格朗日插值构造：
+$$N_i(\xi) = \prod_{j=0,j\neq i}^{p} \frac{\xi - \xi_j}{\xi_i - \xi_j}$$
+
+**分层基函数**（Hierarchical basis）：
+$$N_0 = \frac{1-\xi}{2}, \quad N_1 = \frac{1+\xi}{2}, \quad N_k = \phi_k(\xi) \text{ for } k \geq 2$$
+
+其中 $\phi_k$ 是高阶多项式，通常选择Legendre多项式。
+
+#### 应变-位移关系的矩阵形式
+
+位移场的离散表示：
+$$\mathbf{u}^h = \sum_{i=1}^{n} N_i \mathbf{u}_i = \mathbf{N} \mathbf{d}$$
+
 其中：
-- $n$ 是总节点数
-- $N_i(\mathbf{x})$ 是与节点 $i$ 关联的全局形函数
-- $\mathbf{u}_i$ 是节点 $i$ 的位移向量
+$$\mathbf{N} = \begin{bmatrix}
+N_1 & 0 & 0 & N_2 & 0 & 0 & \cdots \\
+0 & N_1 & 0 & 0 & N_2 & 0 & \cdots \\
+0 & 0 & N_1 & 0 & 0 & N_2 & \cdots
+\end{bmatrix}$$
 
-形函数需要满足的性质：
-1. **插值性**：$N_i(\mathbf{x}_j) = \delta_{ij}$（Kronecker delta）
-2. **单位分解**：$\sum_i N_i(\mathbf{x}) = 1$
-3. **紧支撑性**：$N_i$ 仅在包含节点 $i$ 的单元内非零
+应变场的离散表示：
+$$\boldsymbol{\varepsilon}^h = \mathbf{L} \mathbf{u}^h = \mathbf{L} \mathbf{N} \mathbf{d} = \mathbf{B} \mathbf{d}$$
 
-应变-位移关系的离散形式：
-$$\boldsymbol{\varepsilon}^h = \sum_{i=1}^{n} \mathbf{B}_i \mathbf{u}_i$$
+其中微分算子矩阵：
+$$\mathbf{L} = \begin{bmatrix}
+\frac{\partial}{\partial x} & 0 & 0 \\
+0 & \frac{\partial}{\partial y} & 0 \\
+0 & 0 & \frac{\partial}{\partial z} \\
+\frac{\partial}{\partial y} & \frac{\partial}{\partial x} & 0 \\
+0 & \frac{\partial}{\partial z} & \frac{\partial}{\partial y} \\
+\frac{\partial}{\partial z} & 0 & \frac{\partial}{\partial x}
+\end{bmatrix}$$
 
-其中应变-位移矩阵 $\mathbf{B}_i$ 包含形函数的导数：
+应变-位移矩阵 $\mathbf{B} = \mathbf{L} \mathbf{N}$ 的具体形式：
 $$\mathbf{B}_i = \begin{bmatrix}
 \frac{\partial N_i}{\partial x} & 0 & 0 \\
 0 & \frac{\partial N_i}{\partial y} & 0 \\
@@ -96,16 +317,32 @@ $$\mathbf{B}_i = \begin{bmatrix}
 \frac{\partial N_i}{\partial z} & 0 & \frac{\partial N_i}{\partial x}
 \end{bmatrix}$$
 
-将离散位移场代入弱形式，并利用测试函数的任意性，得到线性方程组：
-$$\mathbf{K} \mathbf{U} = \mathbf{F}$$
+#### Galerkin方法与刚度矩阵推导
 
-其中全局刚度矩阵通过单元贡献组装：
-$$\mathbf{K} = \bigcup_{e=1}^{n_e} \mathbf{K}^e$$
+将离散位移代入弱形式：
+$$\int_\Omega \nabla \mathbf{v}^h : \boldsymbol{\sigma}^h \, d\Omega = \int_\Omega \mathbf{v}^h \cdot \mathbf{f} \, d\Omega + \int_{\Gamma_t} \mathbf{v}^h \cdot \overline{\mathbf{t}} \, d\Gamma$$
 
-单元刚度矩阵：
-$$K_{ij}^e = \int_{\Omega_e} \mathbf{B}_i^T \mathbf{D} \mathbf{B}_j \, d\Omega$$
+Galerkin方法选择测试函数与试探函数来自同一空间：
+$$\mathbf{v}^h = \sum_{i=1}^{n} N_i \mathbf{v}_i$$
 
-这里 $\mathbf{D}$ 是材料刚度矩阵，对于各向同性线弹性材料：
+由于 $\mathbf{v}_i$ 的任意性，得到离散方程组：
+$$\sum_{j=1}^{n} K_{ij} u_j = F_i, \quad i = 1,2,...,n$$
+
+其中刚度矩阵元素：
+$$K_{ij} = \int_\Omega \mathbf{B}_i^T \mathbf{D} \mathbf{B}_j \, d\Omega$$
+
+载荷向量元素：
+$$F_i = \int_\Omega N_i \mathbf{f} \, d\Omega + \int_{\Gamma_t} N_i \overline{\mathbf{t}} \, d\Gamma$$
+
+#### 单元矩阵的计算
+
+在单元级别，刚度矩阵计算为：
+$$\mathbf{K}^e = \int_{\Omega_e} \mathbf{B}^T \mathbf{D} \mathbf{B} \, d\Omega$$
+
+对于等参单元，使用坐标变换：
+$$\mathbf{K}^e = \int_{-1}^{1} \int_{-1}^{1} \int_{-1}^{1} \mathbf{B}^T(\boldsymbol{\xi}) \mathbf{D} \mathbf{B}(\boldsymbol{\xi}) \det(\mathbf{J}(\boldsymbol{\xi})) \, d\xi d\eta d\zeta$$
+
+材料刚度矩阵 $\mathbf{D}$ 对于各向同性线弹性材料：
 $$\mathbf{D} = \frac{E}{(1+\nu)(1-2\nu)} \begin{bmatrix}
 1-\nu & \nu & \nu & 0 & 0 & 0 \\
 \nu & 1-\nu & \nu & 0 & 0 & 0 \\
@@ -114,6 +351,46 @@ $$\mathbf{D} = \frac{E}{(1+\nu)(1-2\nu)} \begin{bmatrix}
 0 & 0 & 0 & 0 & \frac{1-2\nu}{2} & 0 \\
 0 & 0 & 0 & 0 & 0 & \frac{1-2\nu}{2}
 \end{bmatrix}$$
+
+#### 矩阵组装过程
+
+全局矩阵通过单元贡献组装：
+$$\mathbf{K} = \sum_{e=1}^{n_e} \mathbf{L}_e^T \mathbf{K}^e \mathbf{L}_e$$
+
+其中 $\mathbf{L}_e$ 是局部-全局自由度映射矩阵。实际实现中，通常使用索引数组：
+
+```
+对于每个单元 e:
+    计算单元刚度矩阵 K_e
+    获取单元节点的全局编号 [i1, i2, ..., in_en]
+    对于局部索引 (a, b):
+        全局索引 (I, J) = (3*i_a + α, 3*i_b + β)
+        K[I,J] += K_e[3*a+α, 3*b+β]
+```
+
+#### 稀疏性与存储格式
+
+有限元刚度矩阵具有稀疏性：
+- 非零元素比例：$O(1/n)$
+- 带宽：依赖于节点编号
+- 常用存储格式：
+  - CSR（Compressed Sparse Row）
+  - CSC（Compressed Sparse Column）
+  - Skyline（天际线）格式
+
+#### 数值积分考虑
+
+高斯积分点数的选择：
+- **完全积分**：精确积分多项式阶数 $\geq 2p-1$（$p$ 是形函数阶数）
+- **减缩积分**：使用较少积分点，可能导致零能模式
+- **选择性减缩**：对不同项使用不同积分阶数
+
+积分点数与精度的关系：
+| 单元类型 | 完全积分 | 减缩积分 | 选择性减缩 |
+|---------|---------|---------|-----------|
+| 4节点四边形 | 2×2 | 1×1 | 体积:1×1, 偏差:2×2 |
+| 8节点六面体 | 2×2×2 | 1×1×1 | 体积:1×1×1, 偏差:2×2×2 |
+| 20节点六面体 | 3×3×3 | 2×2×2 | 体积:2×2×2, 偏差:3×3×3 |
 
 ## 3.2 六面体与四面体网格的FEM实现
 
