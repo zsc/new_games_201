@@ -45,6 +45,15 @@ $$\mathbf{f}_{ij}^{spring} = k_s \left( \|\mathbf{x}_j - \mathbf{x}_i\| - l_0 \r
 
 注意这里的符号约定：当弹簧被拉伸时（$\|\mathbf{x}_j - \mathbf{x}_i\| > l_0$），力的方向指向对方质点。
 
+**数值稳定性考虑**：当两质点重合时（$\|\mathbf{x}_j - \mathbf{x}_i\| \approx 0$），需要特殊处理避免除零：
+
+$$\mathbf{f}_{ij}^{spring} = \begin{cases}
+k_s \left( \|\mathbf{d}\| - l_0 \right) \frac{\mathbf{d}}{\|\mathbf{d}\|} & \text{if } \|\mathbf{d}\| > \epsilon \\
+\mathbf{0} & \text{otherwise}
+\end{cases}$$
+
+其中 $\mathbf{d} = \mathbf{x}_j - \mathbf{x}_i$，$\epsilon \approx 10^{-6}$ 是数值容差。
+
 #### 阻尼力
 
 为了模拟能量耗散，我们添加阻尼力：
@@ -53,12 +62,31 @@ $$\mathbf{f}_{ij}^{damp} = -k_d \frac{(\mathbf{v}_j - \mathbf{v}_i) \cdot (\math
 
 这里 $k_d$ 是阻尼系数。注意这是投影到弹簧方向的相对速度阻尼，避免了旋转运动的过度衰减。
 
+**物理解释**：这种阻尼模型只衰减沿弹簧方向的相对运动，保持了系统的旋转不变性。相比于简单的速度阻尼 $\mathbf{f} = -k_d \mathbf{v}$，它不会错误地消除刚体旋转。
+
+**临界阻尼条件**：对于单个弹簧-质点系统，临界阻尼系数为：
+$$k_d^{critical} = 2\sqrt{k_s \cdot m_{reduced}}$$
+其中 $m_{reduced} = \frac{m_i m_j}{m_i + m_j}$ 是约化质量。
+
 #### 外力
 
 常见的外力包括：
 - 重力：$\mathbf{f}_i^{gravity} = m_i \mathbf{g}$，其中 $\mathbf{g} = [0, -9.8, 0]^T$
 - 风力：$\mathbf{f}_i^{wind} = c_w A_i (\mathbf{v}_{wind} - \mathbf{v}_i)$
 - 用户交互力：鼠标拖拽等
+
+**高级外力模型**：
+
+1. **空气阻力**（考虑雷诺数）：
+   $$\mathbf{f}_{drag} = -\frac{1}{2} \rho_{air} C_d A \|\mathbf{v}_{rel}\| \mathbf{v}_{rel}$$
+   其中 $C_d$ 是阻力系数，$A$ 是迎风面积，$\mathbf{v}_{rel}$ 是相对空气的速度。
+
+2. **磁力/电力**（用于特殊效果）：
+   $$\mathbf{f}_{field} = q(\mathbf{E} + \mathbf{v} \times \mathbf{B})$$
+   
+3. **涡旋力**（增强真实感）：
+   $$\mathbf{f}_{vortex} = \epsilon m (\mathbf{\omega} \times \mathbf{v})$$
+   其中 $\mathbf{\omega}$ 是局部涡度，$\epsilon$ 是涡旋强度参数。
 
 ### 2.1.3 运动方程
 
@@ -77,8 +105,33 @@ $$\mathbf{M} \ddot{\mathbf{q}} = \mathbf{f}(\mathbf{q}, \dot{\mathbf{q}}, t)$$
 实际系统中常需要固定某些质点。处理方法包括：
 
 1. **投影法**：每步积分后将固定点的位置和速度重置
+   ```
+   if (particle[i].is_fixed) {
+       particle[i].position = fixed_position[i];
+       particle[i].velocity = vec3(0);
+   }
+   ```
+   优点：简单直接；缺点：破坏了系统的对称性
+
 2. **拉格朗日乘子法**：添加约束力确保 $\mathbf{x}_i = \mathbf{x}_i^{fixed}$
+   
+   增广系统：
+   $$\begin{bmatrix} \mathbf{M} & \mathbf{J}^T \\ \mathbf{J} & \mathbf{0} \end{bmatrix} \begin{bmatrix} \ddot{\mathbf{q}} \\ \boldsymbol{\lambda} \end{bmatrix} = \begin{bmatrix} \mathbf{f} \\ \mathbf{b} \end{bmatrix}$$
+   
+   其中 $\mathbf{J}$ 是约束雅可比矩阵，$\boldsymbol{\lambda}$ 是拉格朗日乘子。
+
 3. **罚函数法**：添加大刚度弹簧将质点"钉"在固定位置
+   $$\mathbf{f}_{penalty} = -k_{penalty}(\mathbf{x}_i - \mathbf{x}_i^{fixed}) - k_{damp}\mathbf{v}_i$$
+   
+   其中 $k_{penalty} \gg k_s$ 是惩罚刚度。
+
+4. **消去法**：直接从系统矩阵中移除固定自由度
+   
+   将系统分块：
+   $$\begin{bmatrix} \mathbf{M}_{ff} & \mathbf{M}_{fc} \\ \mathbf{M}_{cf} & \mathbf{M}_{cc} \end{bmatrix} \begin{bmatrix} \ddot{\mathbf{q}}_f \\ \ddot{\mathbf{q}}_c \end{bmatrix} = \begin{bmatrix} \mathbf{f}_f \\ \mathbf{f}_c \end{bmatrix}$$
+   
+   其中下标 $f$ 表示自由节点，$c$ 表示约束节点。只求解自由部分：
+   $$\mathbf{M}_{ff} \ddot{\mathbf{q}}_f = \mathbf{f}_f - \mathbf{M}_{fc} \ddot{\mathbf{q}}_c$$
 
 ### 2.1.5 数据结构设计
 
@@ -106,6 +159,72 @@ class MassSpringSystem {
     vector<vector<int>> spring_neighbors;
 };
 ```
+
+**内存布局优化**：
+
+1. **SoA vs AoS**（Structure of Arrays vs Array of Structures）：
+   ```cpp
+   // AoS - 缓存友好的单粒子访问
+   struct Particle { vec3 pos, vel; float mass; };
+   Particle particles[N];
+   
+   // SoA - SIMD友好的批量计算
+   struct Particles {
+       float pos_x[N], pos_y[N], pos_z[N];
+       float vel_x[N], vel_y[N], vel_z[N];
+       float mass[N];
+   };
+   ```
+
+2. **稀疏矩阵存储**：对于大规模系统，使用CSR（Compressed Sparse Row）格式存储连接关系：
+   ```cpp
+   struct SparseConnectivity {
+       vector<int> row_ptr;     // 每行的起始索引
+       vector<int> col_idx;     // 列索引
+       vector<Spring> springs;  // 对应的弹簧数据
+   };
+   ```
+
+3. **缓存对齐**：确保热点数据结构对齐到缓存行边界（通常64字节）：
+   ```cpp
+   struct alignas(64) ParticleBlock {
+       vec3 positions[16];
+       vec3 velocities[16];
+   };
+   ```
+
+### 2.1.6 能量分析与守恒
+
+物理系统的能量分析对于验证实现正确性和选择合适的积分器至关重要。
+
+#### 系统总能量
+
+弹簧质点系统的总能量包括：
+
+1. **动能**：
+   $$T = \frac{1}{2} \sum_{i=1}^N m_i \|\mathbf{v}_i\|^2$$
+
+2. **弹性势能**：
+   $$V_{elastic} = \frac{1}{2} \sum_{\text{springs}} k_s (\|\mathbf{x}_j - \mathbf{x}_i\| - l_0)^2$$
+
+3. **重力势能**：
+   $$V_{gravity} = \sum_{i=1}^N m_i \mathbf{g} \cdot \mathbf{x}_i$$
+
+总机械能：$E = T + V_{elastic} + V_{gravity}$
+
+#### 能量守恒检验
+
+理想情况下（无阻尼），系统应该保持能量守恒。实际计算中：
+
+$$\frac{dE}{dt} = -P_{damping} - P_{numerical}$$
+
+其中：
+- $P_{damping}$ 是阻尼功率
+- $P_{numerical}$ 是数值误差导致的能量变化
+
+**监测指标**：
+- 相对能量误差：$\epsilon_E = \frac{|E(t) - E(0)|}{E(0)}$
+- 能量漂移率：$\dot{E}_{drift} = \frac{1}{t} \ln\frac{E(t)}{E(0)}$
 
 ## 2.2 布料模拟的数学模型
 
@@ -144,6 +263,38 @@ $$\Psi = \frac{1}{2} \lambda (\text{tr}(\mathbf{E}))^2 + \mu \text{tr}(\mathbf{E
 
 离散化后，这些项对应不同类型的弹簧。
 
+#### Green应变张量
+
+对于二维布料参数化 $\mathbf{x}(u,v)$，变形梯度：
+$$\mathbf{F} = \frac{\partial \mathbf{x}}{\partial \mathbf{X}} = \begin{bmatrix} \frac{\partial \mathbf{x}}{\partial u} & \frac{\partial \mathbf{x}}{\partial v} \end{bmatrix}$$
+
+Green应变张量：
+$$\mathbf{E} = \frac{1}{2}(\mathbf{F}^T\mathbf{F} - \mathbf{I})$$
+
+#### 离散化对应关系
+
+1. **拉伸项** $\lambda (\text{tr}(\mathbf{E}))^2$ → 结构弹簧
+   - 抵抗面积变化
+   - 对应体积模量
+
+2. **剪切项** $\mu \text{tr}(\mathbf{E}^2)$ → 剪切弹簧
+   - 抵抗形状畸变
+   - 对应剪切模量
+
+3. **弯曲项** $\alpha \|\mathbf{K}\|_F^2$ → 弯曲弹簧
+   - 抵抗曲率变化
+   - 对应弯曲刚度
+
+#### 离散弯曲能量
+
+对于四个共面质点形成的"蝴蝶"结构，二面角弯曲能量：
+$$E_{bend} = \frac{1}{2} k_b (\theta - \theta_0)^2$$
+
+其中 $\theta$ 是两个三角形之间的二面角：
+$$\cos\theta = \mathbf{n}_1 \cdot \mathbf{n}_2$$
+
+梯度计算涉及复杂的几何导数，实际中常用近似方法。
+
 ### 2.2.3 各向异性材料
 
 真实布料往往具有各向异性，经纬方向的力学性质不同。我们可以为不同方向的弹簧设置不同刚度：
@@ -154,31 +305,148 @@ $$k_{weft} \neq k_{warp}$$
 
 $$k(l) = k_0 + k_1 \left(\frac{l - l_0}{l_0}\right)^2$$
 
+#### 正交各向异性模型
+
+更严格的处理使用正交各向异性本构关系：
+
+$$\boldsymbol{\sigma} = \begin{bmatrix}
+E_1/(1-\nu_{12}\nu_{21}) & \nu_{12}E_2/(1-\nu_{12}\nu_{21}) & 0 \\
+\nu_{21}E_1/(1-\nu_{12}\nu_{21}) & E_2/(1-\nu_{12}\nu_{21}) & 0 \\
+0 & 0 & G_{12}
+\end{bmatrix} \boldsymbol{\epsilon}$$
+
+其中：
+- $E_1, E_2$ 是经纬方向的杨氏模量
+- $\nu_{12}, \nu_{21}$ 是泊松比
+- $G_{12}$ 是剪切模量
+
+#### 纤维方向追踪
+
+在大变形下，需要追踪材料主方向：
+
+1. **初始配置**：定义参考方向 $\mathbf{d}_1^0, \mathbf{d}_2^0$
+2. **当前配置**：$\mathbf{d}_1 = \mathbf{F}\mathbf{d}_1^0$, $\mathbf{d}_2 = \mathbf{F}\mathbf{d}_2^0$
+3. **方向相关刚度**：
+   $$k_{effective} = k_1 \cos^2\phi + k_2 \sin^2\phi$$
+   其中 $\phi$ 是弹簧与主方向的夹角。
+
 ### 2.2.4 碰撞处理
 
 布料模拟的一大挑战是碰撞处理，包括：
 
 #### 布料-刚体碰撞
+
 使用惩罚力或约束方法：
 
 $$\mathbf{f}_{penalty} = -k_c \cdot \text{penetration} \cdot \mathbf{n}$$
 
 其中 $\mathbf{n}$ 是接触法向。
 
+**改进的接触模型**：
+
+1. **非线性惩罚力**：
+   $$\mathbf{f}_{penalty} = -k_c \cdot \text{penetration}^{3/2} \cdot \mathbf{n}$$
+   模拟Hertz接触理论
+
+2. **摩擦力**（Coulomb模型）：
+   $$\mathbf{f}_{friction} = \begin{cases}
+   -k_t \Delta \mathbf{x}_t & \text{if } \|\mathbf{f}_t\| < \mu \|\mathbf{f}_n\| \\
+   -\mu \|\mathbf{f}_n\| \frac{\mathbf{v}_t}{\|\mathbf{v}_t\|} & \text{otherwise}
+   \end{cases}$$
+
 #### 自碰撞检测
+
 空间哈希加速潜在碰撞对的筛选，然后进行精确的边-边、点-面测试。
 
+**层次化检测流程**：
+
+1. **粗筛选**：AABB包围盒测试
+2. **中筛选**：OBB或球体包围盒
+3. **精确测试**：
+   - 点-三角形距离
+   - 边-边距离
+
+**代表性算法**：
+- 空间哈希：$O(n)$ 平均复杂度
+- BVH树：$O(n\log n)$ 构建，$O(\log n)$ 查询
+- 连续法向锥：利用法向信息剪枝
+
 #### 连续碰撞检测（CCD）
+
 对于高速运动，需要求解：
 
 $$\min_{t \in [0, \Delta t]} \text{distance}(\mathbf{x}_i(t), \text{obstacle})$$
 
+**三次方程求解**：
+对于线性轨迹，点-三角形CCD归结为求解：
+$$\det[\mathbf{x}_1(t)-\mathbf{x}_0(t), \mathbf{x}_2(t)-\mathbf{x}_0(t), \mathbf{x}_3(t)-\mathbf{x}_0(t)] = 0$$
+
+这是关于 $t$ 的三次方程，可用解析或数值方法求解。
+
+**保守估计**：
+使用运动包围盒的保守CCD：
+$$\text{AABB}_{swept} = \text{AABB}(\mathbf{x}^n) \cup \text{AABB}(\mathbf{x}^{n+1})$$
+
 ### 2.2.5 性能优化技巧
 
 1. **层次化表示**：使用包围盒树加速碰撞检测
+   - 动态BVH更新策略
+   - 懒惰重建机制
+
 2. **自适应时间步长**：根据最大速度动态调整
+   $$\Delta t = \min\left(\Delta t_{max}, \frac{CFL \cdot h}{\|\mathbf{v}\|_{max}}\right)$$
+   其中 $h$ 是最小边长，$CFL \approx 0.5$ 是Courant数
+
 3. **GPU并行化**：弹簧力计算天然并行
+   ```cuda
+   __global__ void compute_spring_forces(Particle* p, Spring* s, vec3* forces) {
+       int tid = blockIdx.x * blockDim.x + threadIdx.x;
+       if (tid < num_springs) {
+           // 每个线程处理一个弹簧
+           vec3 force = compute_single_spring_force(p, s[tid]);
+           atomicAdd(&forces[s[tid].i], force);
+           atomicAdd(&forces[s[tid].j], -force);
+       }
+   }
+   ```
+
 4. **稀疏性利用**：大部分质点间无直接相互作用
+   - 使用邻接表存储连接关系
+   - 缓存友好的数据布局
+
+5. **向量化优化**：
+   - SIMD指令处理多个弹簧
+   - 数据对齐和预取
+
+6. **多分辨率模拟**：
+   - LOD（Level of Detail）技术
+   - 远处布料使用粗网格
+   - 视锥体剔除
+
+### 2.2.6 高级布料效果
+
+#### 撕裂模拟
+
+当弹簧应变超过阈值时触发撕裂：
+$$\epsilon = \frac{l - l_0}{l_0} > \epsilon_{tear}$$
+
+撕裂传播需要考虑：
+1. 应力集中系数
+2. 裂纹扩展方向（最大主应力方向）
+3. 能量释放率
+
+#### 褶皱和折痕
+
+**几何褶皱**：通过增加网格分辨率自然产生
+**程序化褶皱**：叠加高频位移场
+$$\mathbf{x}_{wrinkled} = \mathbf{x} + A \sin(k \mathbf{u} \cdot \mathbf{x}) \mathbf{n}$$
+
+#### 湿布料效果
+
+修改材料参数模拟湿润效果：
+- 增加质量：$m_{wet} = m_{dry}(1 + \alpha_{water})$
+- 降低刚度：$k_{wet} = k_{dry} \beta_{soft}$
+- 增加阻尼：$d_{wet} = d_{dry} \gamma_{damp}$
 
 ## 2.3 显式与隐式时间积分器
 
