@@ -54,6 +54,40 @@ k_s \left( \|\mathbf{d}\| - l_0 \right) \frac{\mathbf{d}}{\|\mathbf{d}\|} & \tex
 
 其中 $\mathbf{d} = \mathbf{x}_j - \mathbf{x}_i$，$\epsilon \approx 10^{-6}$ 是数值容差。
 
+**力的雅可比矩阵**（用于隐式积分）：
+
+弹簧力对位置的导数是实现隐式积分的关键。对于弹簧力 $\mathbf{f}_{ij}^{spring}$：
+
+$$\frac{\partial \mathbf{f}_{ij}}{\partial \mathbf{x}_i} = -k_s \left[ \left(1 - \frac{l_0}{\|\mathbf{d}\|}\right)\mathbf{I} + \frac{l_0}{\|\mathbf{d}\|^3}\mathbf{d}\mathbf{d}^T \right]$$
+
+$$\frac{\partial \mathbf{f}_{ij}}{\partial \mathbf{x}_j} = -\frac{\partial \mathbf{f}_{ij}}{\partial \mathbf{x}_i}$$
+
+其中 $\mathbf{I}$ 是单位矩阵。这个雅可比矩阵具有以下性质：
+- 对称性：$\mathbf{J}_{ij} = \mathbf{J}_{ji}^T$
+- 正定性：当弹簧被拉伸时，矩阵是正定的
+
+**非线性弹簧模型**：
+
+真实材料往往表现出非线性弹性行为。几种常见的扩展：
+
+1. **分段线性模型**：
+   $$k(l) = \begin{cases}
+   k_1 & \text{if } l < l_1 \\
+   k_2 & \text{if } l_1 \leq l < l_2 \\
+   k_3 & \text{if } l \geq l_2
+   \end{cases}$$
+
+2. **多项式模型**（Neo-Hookean类似）：
+   $$\mathbf{f}_{ij}^{spring} = k_s \left( \frac{l}{l_0} - \frac{l_0}{l} \right) \frac{\mathbf{d}}{l}$$
+
+3. **指数模型**（用于生物组织）：
+   $$\mathbf{f}_{ij}^{spring} = k_s \frac{l_0}{l} \left( e^{\alpha(l/l_0 - 1)} - 1 \right) \mathbf{d}$$
+
+**张力限制**：
+
+为防止过度拉伸，可以设置最大张力：
+$$\mathbf{f}_{ij}^{spring} = \min\left(\|\mathbf{f}_{ij}^{spring}\|, f_{max}\right) \cdot \frac{\mathbf{f}_{ij}^{spring}}{\|\mathbf{f}_{ij}^{spring}\|}$$
+
 #### 阻尼力
 
 为了模拟能量耗散，我们添加阻尼力：
@@ -99,6 +133,52 @@ $$m_i \ddot{\mathbf{x}}_i = \sum_j \mathbf{f}_{ij} + \mathbf{f}_i^{ext}$$
 $$\mathbf{M} \ddot{\mathbf{q}} = \mathbf{f}(\mathbf{q}, \dot{\mathbf{q}}, t)$$
 
 其中 $\mathbf{M} = \text{diag}(m_1, m_1, m_1, m_2, ..., m_N, m_N, m_N)$ 是质量矩阵。
+
+**拉格朗日形式**：
+
+从变分原理出发，系统的拉格朗日量：
+$$L = T - V = \frac{1}{2}\dot{\mathbf{q}}^T\mathbf{M}\dot{\mathbf{q}} - V(\mathbf{q})$$
+
+Euler-Lagrange方程：
+$$\frac{d}{dt}\left(\frac{\partial L}{\partial \dot{\mathbf{q}}}\right) - \frac{\partial L}{\partial \mathbf{q}} = \mathbf{0}$$
+
+导出：
+$$\mathbf{M}\ddot{\mathbf{q}} = -\frac{\partial V}{\partial \mathbf{q}} = \mathbf{f}_{conservative}$$
+
+**哈密顿形式**：
+
+引入广义动量 $\mathbf{p} = \mathbf{M}\dot{\mathbf{q}}$，哈密顿量：
+$$H = \frac{1}{2}\mathbf{p}^T\mathbf{M}^{-1}\mathbf{p} + V(\mathbf{q})$$
+
+正则方程：
+$$\dot{\mathbf{q}} = \frac{\partial H}{\partial \mathbf{p}} = \mathbf{M}^{-1}\mathbf{p}$$
+$$\dot{\mathbf{p}} = -\frac{\partial H}{\partial \mathbf{q}} = -\frac{\partial V}{\partial \mathbf{q}}$$
+
+这种形式特别适合辛积分器的设计。
+
+**约束动力学**：
+
+当系统包含约束时（如固定长度的刚性杆），需要引入约束方程：
+$$\mathbf{g}(\mathbf{q}) = \mathbf{0}$$
+
+使用拉格朗日乘子法，增广的运动方程：
+$$\mathbf{M}\ddot{\mathbf{q}} = \mathbf{f} + \mathbf{G}^T\boldsymbol{\lambda}$$
+$$\mathbf{g}(\mathbf{q}) = \mathbf{0}$$
+
+其中 $\mathbf{G} = \frac{\partial \mathbf{g}}{\partial \mathbf{q}}$ 是约束雅可比矩阵。
+
+**例子：双摆系统**：
+
+考虑由两个质点和两根刚性杆组成的双摆：
+- 质点质量：$m_1, m_2$
+- 杆长：$l_1, l_2$
+- 角度：$\theta_1, \theta_2$
+
+拉格朗日量：
+$$L = \frac{1}{2}(m_1 + m_2)l_1^2\dot{\theta}_1^2 + \frac{1}{2}m_2l_2^2\dot{\theta}_2^2 + m_2l_1l_2\dot{\theta}_1\dot{\theta}_2\cos(\theta_1-\theta_2)$$
+$$- (m_1 + m_2)gl_1\cos\theta_1 - m_2gl_2\cos\theta_2$$
+
+这导出了著名的双摆混沌方程组。
 
 ### 2.1.4 边界条件处理
 
@@ -193,6 +273,98 @@ class MassSpringSystem {
    };
    ```
 
+**高级数据结构设计**：
+
+4. **层次化表示**：
+   ```cpp
+   struct HierarchicalMassSpring {
+       // 细节层级
+       vector<MassSpringSystem> levels;
+       // 层级间映射
+       vector<InterLevelMapping> mappings;
+       // 自适应细化准则
+       function<bool(const Spring&)> refinement_criterion;
+   };
+   ```
+
+5. **时间相关缓存**：
+   ```cpp
+   struct TemporalCache {
+       // 上一步的力（用于高阶积分）
+       vector<vec3> forces_prev;
+       // 预测位置（用于碰撞检测）
+       vector<vec3> positions_predicted;
+       // 雅可比矩阵（可重用）
+       SparseMatrix jacobian;
+   };
+   ```
+
+6. **并行友好的分区**：
+   ```cpp
+   struct ParallelPartition {
+       vector<int> particle_to_partition;
+       vector<vector<int>> partition_particles;
+       vector<vector<int>> boundary_particles;
+       vector<SpinLock> partition_locks;
+   };
+   ```
+
+**图着色优化**：
+
+为了并行计算弹簧力而不产生竞争条件，使用图着色算法：
+
+```cpp
+struct GraphColoring {
+    int num_colors;
+    vector<int> spring_colors;
+    vector<vector<int>> color_groups;
+    
+    void compute_coloring(const vector<Spring>& springs) {
+        // 贪心着色算法
+        // 确保同色弹簧不共享质点
+    }
+};
+```
+
+**内存池管理**：
+
+```cpp
+template<typename T>
+class MemoryPool {
+    vector<T*> blocks;
+    size_t block_size;
+    size_t current_block;
+    size_t current_offset;
+    
+public:
+    T* allocate(size_t n) {
+        // 从预分配的块中分配
+        // 避免频繁的malloc/free
+    }
+};
+```
+
+**SIMD友好的批处理**：
+
+```cpp
+struct SimdBatch {
+    static constexpr int BATCH_SIZE = 8;
+    
+    // 8个弹簧的数据打包在一起
+    __m256 rest_lengths;
+    __m256 stiffnesses;
+    __m256i particle_indices_i;
+    __m256i particle_indices_j;
+    
+    void compute_forces(__m256* positions_x, 
+                       __m256* positions_y,
+                       __m256* positions_z,
+                       __m256* forces_x,
+                       __m256* forces_y,
+                       __m256* forces_z);
+};
+```
+
 ### 2.1.6 能量分析与守恒
 
 物理系统的能量分析对于验证实现正确性和选择合适的积分器至关重要。
@@ -225,6 +397,71 @@ $$\frac{dE}{dt} = -P_{damping} - P_{numerical}$$
 **监测指标**：
 - 相对能量误差：$\epsilon_E = \frac{|E(t) - E(0)|}{E(0)}$
 - 能量漂移率：$\dot{E}_{drift} = \frac{1}{t} \ln\frac{E(t)}{E(0)}$
+
+**阻尼功率的精确计算**：
+
+对于速度相关的阻尼力，瞬时功率：
+$$P_{damping} = -\sum_{i,j} \mathbf{f}_{ij}^{damp} \cdot (\mathbf{v}_j - \mathbf{v}_i)$$
+
+总耗散能量：
+$$E_{dissipated} = \int_0^t P_{damping} dt$$
+
+**辛积分器与能量守恒**：
+
+辛积分器保持相空间体积（Liouville定理），对于哈密顿系统：
+$$\frac{\partial \dot{\mathbf{q}}}{\partial \mathbf{q}} + \frac{\partial \dot{\mathbf{p}}}{\partial \mathbf{p}} = 0$$
+
+修正哈密顿量：
+$$\tilde{H} = H + \Delta t^2 H_2 + \Delta t^4 H_4 + O(\Delta t^6)$$
+
+辛积分器精确保持 $\tilde{H}$，而不是原始的 $H$。
+
+**能量误差的后验修正**：
+
+1. **速度缩放法**：
+   $$\mathbf{v}_{corrected} = \sqrt{\frac{E_{target} - V}{T_{current}}} \cdot \mathbf{v}$$
+
+2. **拉格朗日乘子法**：
+   最小化 $\|\mathbf{v}_{new} - \mathbf{v}_{old}\|^2$ 满足 $E(\mathbf{v}_{new}) = E_0$
+
+3. **投影法**：
+   将系统投影到能量曲面 $E = E_0$ 上
+
+**稳定性的Lyapunov分析**：
+
+定义Lyapunov函数（通常选择总能量）：
+$$V(\mathbf{q}, \dot{\mathbf{q}}) = E = T + U$$
+
+系统稳定的充分条件：
+$$\dot{V} = \frac{\partial V}{\partial \mathbf{q}} \cdot \dot{\mathbf{q}} + \frac{\partial V}{\partial \dot{\mathbf{q}}} \cdot \ddot{\mathbf{q}} \leq 0$$
+
+对于有阻尼的系统，这自然满足。
+
+**频谱分析**：
+
+系统的固有频率通过线性化分析获得：
+$$\mathbf{M}\ddot{\mathbf{u}} + \mathbf{K}\mathbf{u} = \mathbf{0}$$
+
+其中 $\mathbf{K} = \frac{\partial^2 V}{\partial \mathbf{q}^2}$ 是刚度矩阵。
+
+特征值问题：
+$$\det(\mathbf{K} - \omega^2\mathbf{M}) = 0$$
+
+最大频率 $\omega_{max}$ 决定了显式积分的稳定性条件。
+
+**相空间轨迹分析**：
+
+对于低维系统，可以绘制相空间轨迹 $(\mathbf{q}, \mathbf{p})$ 来直观检验：
+- 封闭轨道：周期运动
+- 螺旋轨道：耗散系统
+- 发散轨道：数值不稳定
+
+**能量分配定理**：
+
+在热平衡下，每个二次自由度的平均能量：
+$$\langle \frac{1}{2}k_i q_i^2 \rangle = \frac{1}{2}k_B T$$
+
+这可用于验证系统的统计性质。
 
 ## 2.2 布料模拟的数学模型
 
@@ -320,6 +557,8 @@ E_1/(1-\nu_{12}\nu_{21}) & \nu_{12}E_2/(1-\nu_{12}\nu_{21}) & 0 \\
 - $\nu_{12}, \nu_{21}$ 是泊松比
 - $G_{12}$ 是剪切模量
 
+对称性要求：$\frac{\nu_{12}}{E_1} = \frac{\nu_{21}}{E_2}$
+
 #### 纤维方向追踪
 
 在大变形下，需要追踪材料主方向：
@@ -329,6 +568,65 @@ E_1/(1-\nu_{12}\nu_{21}) & \nu_{12}E_2/(1-\nu_{12}\nu_{21}) & 0 \\
 3. **方向相关刚度**：
    $$k_{effective} = k_1 \cos^2\phi + k_2 \sin^2\phi$$
    其中 $\phi$ 是弹簧与主方向的夹角。
+
+#### 高级各向异性模型
+
+**1. Kawabata模型**（精确描述织物力学）：
+
+拉伸行为：
+$$F = \begin{cases}
+a_1 \epsilon & \epsilon < \epsilon_1 \\
+a_2 (\epsilon - \epsilon_1) + F_1 & \epsilon_1 \leq \epsilon < \epsilon_2 \\
+a_3 (\epsilon - \epsilon_2)^2 + F_2 & \epsilon \geq \epsilon_2
+\end{cases}$$
+
+剪切行为：
+$$F_s = K_s \gamma + H_s \gamma^3$$
+
+其中 $K_s$ 是初始剪切刚度，$H_s$ 是非线性项。
+
+**2. 超弹性模型**（用于大变形）：
+
+应变能密度函数：
+$$\Psi = \Psi_{iso}(\bar{I}_1, \bar{I}_2) + \Psi_{aniso}(I_4, I_6)$$
+
+其中：
+- $\bar{I}_1, \bar{I}_2$ 是各向同性不变量
+- $I_4 = \mathbf{d}_1^0 \cdot (\mathbf{C} \mathbf{d}_1^0)$ 是纤维拉伸
+- $I_6 = \mathbf{d}_2^0 \cdot (\mathbf{C} \mathbf{d}_2^0)$ 是第二纤维方向拉伸
+
+具体形式（Holzapfel-Gasser-Ogden模型）：
+$$\Psi_{aniso} = \frac{k_1}{2k_2} \sum_{i=4,6} \left[ e^{k_2(I_i-1)^2} - 1 \right]$$
+
+**3. 微观结构模型**：
+
+考虑纱线级别的相互作用：
+$$\mathbf{f}_{yarn} = \mathbf{f}_{tension} + \mathbf{f}_{bending} + \mathbf{f}_{contact}$$
+
+纱线间接触力：
+$$\mathbf{f}_{contact} = k_c \left( \frac{1}{d} - \frac{1}{d_0} \right)^2 \mathbf{n}$$
+
+其中 $d$ 是纱线间距离。
+
+#### 参数识别
+
+从实验数据识别材料参数：
+
+**双轴拉伸测试**：
+1. 施加已知载荷 $\mathbf{F}_1, \mathbf{F}_2$
+2. 测量变形 $\lambda_1, \lambda_2$
+3. 最小化目标函数：
+   $$J = \sum_{tests} \|\mathbf{F}_{measured} - \mathbf{F}_{model}(\mathbf{p})\|^2$$
+
+**Kawabata评价系统（KES）**：
+- 拉伸测试：测量 $E_1, E_2, \nu_{12}$
+- 剪切测试：测量 $G_{12}, H_s$
+- 弯曲测试：测量弯曲刚度 $B$
+- 压缩测试：测量厚度方向特性
+
+**逆向工程方法**：
+使用优化算法从视频数据推断材料参数：
+$$\mathbf{p}^* = \arg\min_{\mathbf{p}} \sum_{frames} \|\mathbf{x}_{observed} - \mathbf{x}_{simulated}(\mathbf{p})\|^2$$
 
 ### 2.2.4 碰撞处理
 
@@ -422,6 +720,56 @@ $$\text{AABB}_{swept} = \text{AABB}(\mathbf{x}^n) \cup \text{AABB}(\mathbf{x}^{n
    - LOD（Level of Detail）技术
    - 远处布料使用粗网格
    - 视锥体剔除
+
+**高级优化策略**：
+
+7. **异步时间积分**（Asynchronous Time Integration）：
+   不同区域使用不同时间步长：
+   $$\Delta t_i = \frac{\Delta t_{base}}{2^{level_i}}$$
+   
+   其中 $level_i$ 根据局部刚度和速度确定。
+
+8. **子空间模拟**：
+   将高维系统投影到低维子空间：
+   $$\mathbf{q} = \mathbf{q}_0 + \mathbf{U}\mathbf{r}$$
+   
+   其中 $\mathbf{U}$ 是模态矩阵，$\mathbf{r}$ 是降维坐标。
+   
+   降维动力学方程：
+   $$\mathbf{U}^T\mathbf{M}\mathbf{U}\ddot{\mathbf{r}} = \mathbf{U}^T\mathbf{f}(\mathbf{q}_0 + \mathbf{U}\mathbf{r})$$
+
+9. **GPU内存优化**：
+   ```cuda
+   // 纹理内存存储只读数据
+   texture<float4, 1> tex_positions;
+   texture<float4, 1> tex_velocities;
+   
+   // 共享内存缓存局部数据
+   __shared__ float3 shared_positions[BLOCK_SIZE];
+   
+   // 合并内存访问
+   float4 pos_vel = reinterpret_cast<float4*>(particle_data)[tid];
+   ```
+
+10. **混合精度计算**：
+    - 力计算使用float16
+    - 位置更新使用float32
+    - 能量守恒检查使用float64
+
+11. **时空相干性利用**：
+    - 缓存上一帧的碰撞对
+    - 增量更新空间数据结构
+    - 预测-校正碰撞检测
+
+12. **自适应网格细化**（AMR）：
+    高应变区域动态细化：
+    ```
+    if (strain > threshold) {
+        subdivide_triangle(tri);
+        redistribute_mass();
+        update_connectivity();
+    }
+    ```
 
 ### 2.2.6 高级布料效果
 
