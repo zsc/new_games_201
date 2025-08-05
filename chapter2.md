@@ -1,0 +1,783 @@
+# 第2章：拉格朗日视角（上）
+
+在物理模拟中，我们有两种基本的观察视角：拉格朗日视角和欧拉视角。拉格朗日视角追踪每个质点在空间中的运动轨迹，就像跟随一叶扁舟顺流而下；而欧拉视角则固定在空间中的某些点，观察物质如何流经这些点。本章将深入探讨拉格朗日方法，从最简单的弹簧质点系统开始，逐步构建起布料、流体等复杂系统的模拟框架。通过本章学习，你将掌握粒子系统的核心算法、时间积分的稳定性分析，以及高效的空间数据结构。
+
+## 学习目标
+
+完成本章学习后，你将能够：
+
+1. **理解拉格朗日力学框架**：掌握质点系统的数学描述和力的计算方法
+2. **实现弹簧质点系统**：构建可扩展的质点-弹簧框架，支持各种约束和外力
+3. **分析数值稳定性**：理解不同时间积分器的稳定性条件，选择合适的积分方案
+4. **掌握SPH方法**：理解光滑粒子流体动力学的数学基础和实现要点
+5. **优化邻居搜索**：实现高效的空间数据结构，加速粒子间相互作用计算
+
+## 2.1 弹簧质点系统：第一个物理模拟器
+
+弹簧质点系统是物理引擎的"Hello World"。尽管简单，它却包含了动力学模拟的所有核心要素：状态表示、力的计算、时间积分和约束处理。
+
+### 2.1.1 系统状态表示
+
+对于包含 $N$ 个质点的系统，我们需要存储：
+
+- 位置向量：$\mathbf{x}_i \in \mathbb{R}^3$，$i = 1, 2, ..., N$
+- 速度向量：$\mathbf{v}_i \in \mathbb{R}^3$
+- 质量：$m_i > 0$
+
+系统的完整状态可以表示为：
+$$\mathbf{q} = [\mathbf{x}_1^T, \mathbf{x}_2^T, ..., \mathbf{x}_N^T]^T \in \mathbb{R}^{3N}$$
+$$\dot{\mathbf{q}} = [\mathbf{v}_1^T, \mathbf{v}_2^T, ..., \mathbf{v}_N^T]^T \in \mathbb{R}^{3N}$$
+
+### 2.1.2 力的计算
+
+每个质点受到的总力 $\mathbf{f}_i$ 包含多个分量：
+
+#### 弹簧力（Hooke定律）
+
+对于连接质点 $i$ 和 $j$ 的弹簧：
+
+$$\mathbf{f}_{ij}^{spring} = k_s \left( \|\mathbf{x}_j - \mathbf{x}_i\| - l_0 \right) \frac{\mathbf{x}_j - \mathbf{x}_i}{\|\mathbf{x}_j - \mathbf{x}_i\|}$$
+
+其中：
+- $k_s$ 是弹簧刚度系数
+- $l_0$ 是弹簧原长
+- $\|\mathbf{x}_j - \mathbf{x}_i\|$ 是当前长度
+
+注意这里的符号约定：当弹簧被拉伸时（$\|\mathbf{x}_j - \mathbf{x}_i\| > l_0$），力的方向指向对方质点。
+
+#### 阻尼力
+
+为了模拟能量耗散，我们添加阻尼力：
+
+$$\mathbf{f}_{ij}^{damp} = -k_d \frac{(\mathbf{v}_j - \mathbf{v}_i) \cdot (\mathbf{x}_j - \mathbf{x}_i)}{\|\mathbf{x}_j - \mathbf{x}_i\|^2} (\mathbf{x}_j - \mathbf{x}_i)$$
+
+这里 $k_d$ 是阻尼系数。注意这是投影到弹簧方向的相对速度阻尼，避免了旋转运动的过度衰减。
+
+#### 外力
+
+常见的外力包括：
+- 重力：$\mathbf{f}_i^{gravity} = m_i \mathbf{g}$，其中 $\mathbf{g} = [0, -9.8, 0]^T$
+- 风力：$\mathbf{f}_i^{wind} = c_w A_i (\mathbf{v}_{wind} - \mathbf{v}_i)$
+- 用户交互力：鼠标拖拽等
+
+### 2.1.3 运动方程
+
+根据牛顿第二定律，质点 $i$ 的运动方程为：
+
+$$m_i \ddot{\mathbf{x}}_i = \sum_j \mathbf{f}_{ij} + \mathbf{f}_i^{ext}$$
+
+整个系统可以写成矩阵形式：
+
+$$\mathbf{M} \ddot{\mathbf{q}} = \mathbf{f}(\mathbf{q}, \dot{\mathbf{q}}, t)$$
+
+其中 $\mathbf{M} = \text{diag}(m_1, m_1, m_1, m_2, ..., m_N, m_N, m_N)$ 是质量矩阵。
+
+### 2.1.4 边界条件处理
+
+实际系统中常需要固定某些质点。处理方法包括：
+
+1. **投影法**：每步积分后将固定点的位置和速度重置
+2. **拉格朗日乘子法**：添加约束力确保 $\mathbf{x}_i = \mathbf{x}_i^{fixed}$
+3. **罚函数法**：添加大刚度弹簧将质点"钉"在固定位置
+
+### 2.1.5 数据结构设计
+
+高效的实现需要合理的数据结构：
+
+```
+struct Particle {
+    vec3 position;
+    vec3 velocity;
+    float mass;
+    bool is_fixed;
+};
+
+struct Spring {
+    int particle_i, particle_j;
+    float rest_length;
+    float stiffness;
+    float damping;
+};
+
+class MassSpringSystem {
+    vector<Particle> particles;
+    vector<Spring> springs;
+    // 邻接表加速力计算
+    vector<vector<int>> spring_neighbors;
+};
+```
+
+## 2.2 布料模拟的数学模型
+
+布料是弹簧质点系统的经典应用。通过精心设计的弹簧网络，我们可以捕捉布料的拉伸、剪切和弯曲行为。
+
+### 2.2.1 弹簧网格拓扑
+
+对于一块矩形布料，我们通常使用规则网格，质点按行列排布。三种类型的弹簧赋予布料不同的力学特性：
+
+#### 结构弹簧（Structural Springs）
+连接水平和垂直相邻的质点，抵抗拉伸变形：
+- 水平：$(i,j) \leftrightarrow (i+1,j)$
+- 垂直：$(i,j) \leftrightarrow (i,j+1)$
+
+#### 剪切弹簧（Shear Springs）
+连接对角相邻的质点，抵抗剪切变形：
+- 主对角：$(i,j) \leftrightarrow (i+1,j+1)$
+- 副对角：$(i,j) \leftrightarrow (i+1,j-1)$
+
+#### 弯曲弹簧（Bending Springs）
+跨越一个质点连接，抵抗弯曲：
+- 水平：$(i,j) \leftrightarrow (i+2,j)$
+- 垂直：$(i,j) \leftrightarrow (i,j+2)$
+
+### 2.2.2 连续介质视角
+
+从连续介质力学角度，布料的应变能密度可以写为：
+
+$$\Psi = \frac{1}{2} \lambda (\text{tr}(\mathbf{E}))^2 + \mu \text{tr}(\mathbf{E}^2) + \alpha \|\mathbf{K}\|_F^2$$
+
+其中：
+- $\mathbf{E}$ 是Green应变张量
+- $\mathbf{K}$ 是曲率张量
+- $\lambda, \mu$ 是拉梅常数
+- $\alpha$ 是弯曲刚度
+
+离散化后，这些项对应不同类型的弹簧。
+
+### 2.2.3 各向异性材料
+
+真实布料往往具有各向异性，经纬方向的力学性质不同。我们可以为不同方向的弹簧设置不同刚度：
+
+$$k_{weft} \neq k_{warp}$$
+
+甚至可以引入非线性刚度模型：
+
+$$k(l) = k_0 + k_1 \left(\frac{l - l_0}{l_0}\right)^2$$
+
+### 2.2.4 碰撞处理
+
+布料模拟的一大挑战是碰撞处理，包括：
+
+#### 布料-刚体碰撞
+使用惩罚力或约束方法：
+
+$$\mathbf{f}_{penalty} = -k_c \cdot \text{penetration} \cdot \mathbf{n}$$
+
+其中 $\mathbf{n}$ 是接触法向。
+
+#### 自碰撞检测
+空间哈希加速潜在碰撞对的筛选，然后进行精确的边-边、点-面测试。
+
+#### 连续碰撞检测（CCD）
+对于高速运动，需要求解：
+
+$$\min_{t \in [0, \Delta t]} \text{distance}(\mathbf{x}_i(t), \text{obstacle})$$
+
+### 2.2.5 性能优化技巧
+
+1. **层次化表示**：使用包围盒树加速碰撞检测
+2. **自适应时间步长**：根据最大速度动态调整
+3. **GPU并行化**：弹簧力计算天然并行
+4. **稀疏性利用**：大部分质点间无直接相互作用
+
+## 2.3 显式与隐式时间积分器
+
+时间积分是物理模拟的核心。选择合适的积分器直接影响模拟的稳定性、精度和性能。
+
+### 2.3.1 显式欧拉法
+
+最简单的时间积分方法：
+
+$$\mathbf{v}^{n+1} = \mathbf{v}^n + \Delta t \mathbf{M}^{-1} \mathbf{f}(\mathbf{x}^n, \mathbf{v}^n)$$
+$$\mathbf{x}^{n+1} = \mathbf{x}^n + \Delta t \mathbf{v}^{n+1}$$
+
+优点：
+- 实现简单，每步只需一次力计算
+- 无需求解线性系统
+- 适合大规模并行
+
+缺点：
+- 受CFL条件限制：$\Delta t < \frac{2}{\omega_{max}}$
+- 对于刚性系统（大刚度），需要极小的时间步长
+
+### 2.3.2 隐式欧拉法
+
+使用未来时刻的力：
+
+$$\mathbf{v}^{n+1} = \mathbf{v}^n + \Delta t \mathbf{M}^{-1} \mathbf{f}(\mathbf{x}^{n+1}, \mathbf{v}^{n+1})$$
+$$\mathbf{x}^{n+1} = \mathbf{x}^n + \Delta t \mathbf{v}^{n+1}$$
+
+这导致非线性方程组。通过线性化：
+
+$$\left( \mathbf{M} - \Delta t^2 \frac{\partial \mathbf{f}}{\partial \mathbf{x}} - \Delta t \frac{\partial \mathbf{f}}{\partial \mathbf{v}} \right) \Delta \mathbf{v} = \Delta t \mathbf{f}$$
+
+其中 $\frac{\partial \mathbf{f}}{\partial \mathbf{x}}$ 是刚度矩阵，$\frac{\partial \mathbf{f}}{\partial \mathbf{v}}$ 是阻尼矩阵。
+
+### 2.3.3 Verlet积分
+
+利用时间对称性：
+
+$$\mathbf{x}^{n+1} = 2\mathbf{x}^n - \mathbf{x}^{n-1} + \Delta t^2 \mathbf{M}^{-1} \mathbf{f}(\mathbf{x}^n)$$
+
+速度通过有限差分计算：
+
+$$\mathbf{v}^n = \frac{\mathbf{x}^{n+1} - \mathbf{x}^{n-1}}{2\Delta t}$$
+
+特点：
+- 二阶精度
+- 良好的能量守恒性
+- 无数值阻尼
+
+### 2.3.4 稳定性分析
+
+考虑简谐振子：$m\ddot{x} + kx = 0$，频率 $\omega = \sqrt{k/m}$。
+
+对于显式欧拉：
+- 稳定条件：$\Delta t < \frac{2}{\omega}$
+- 能量逐渐增长（数值不稳定）
+
+对于隐式欧拉：
+- 无条件稳定
+- 能量逐渐衰减（数值阻尼）
+
+对于Verlet：
+- 稳定条件：$\Delta t < \frac{2}{\omega}$
+- 能量守恒（在稳定区域内）
+
+### 2.3.5 自适应时间步长
+
+根据系统状态动态调整步长：
+
+$$\Delta t_{new} = \Delta t_{old} \cdot \min\left(1.1, \sqrt{\frac{\epsilon_{target}}{\epsilon_{actual}}}\right)$$
+
+其中 $\epsilon$ 是误差估计，可通过比较不同阶方法获得。
+
+### 2.3.6 刚性ODE求解器
+
+对于刚性系统，使用专门的求解器：
+
+1. **向后微分公式（BDF）**：多步隐式方法
+2. **Radau IIA**：隐式Runge-Kutta方法
+3. **IMEX方法**：显式处理非刚性项，隐式处理刚性项
+
+## 2.4 SPH与基于位置的流体
+
+流体模拟是物理引擎的重要应用。本节介绍两种主流的拉格朗日流体方法。
+
+### 2.4.1 光滑粒子流体动力学（SPH）
+
+SPH的核心思想是用粒子携带的物理量通过核函数插值得到连续场。
+
+#### 基本插值公式
+
+对于任意物理量 $A$，其在位置 $\mathbf{r}$ 的值为：
+
+$$A(\mathbf{r}) = \sum_j m_j \frac{A_j}{\rho_j} W(\mathbf{r} - \mathbf{r}_j, h)$$
+
+其中：
+- $m_j$ 是粒子 $j$ 的质量
+- $\rho_j$ 是密度
+- $W$ 是核函数
+- $h$ 是光滑长度
+
+#### 核函数选择
+
+常用的核函数包括：
+
+**Poly6核**（用于密度计算）：
+$$W_{poly6}(r, h) = \frac{315}{64\pi h^9} \begin{cases}
+(h^2 - r^2)^3 & \text{if } r \leq h \\
+0 & \text{otherwise}
+\end{cases}$$
+
+**Spiky核**（用于压力梯度）：
+$$\nabla W_{spiky}(r, h) = -\frac{45}{\pi h^6} \frac{\mathbf{r}}{r}(h-r)^2$$
+
+**Viscosity核**（用于粘性力）：
+$$\nabla^2 W_{viscosity}(r, h) = \frac{45}{\pi h^6}(h-r)$$
+
+#### 密度计算
+
+$$\rho_i = \sum_j m_j W(\mathbf{r}_i - \mathbf{r}_j, h)$$
+
+#### 压力计算
+
+使用状态方程：
+$$p_i = k\left(\left(\frac{\rho_i}{\rho_0}\right)^\gamma - 1\right)$$
+
+其中 $k$ 是刚度系数，$\gamma$ 通常取7，$\rho_0$ 是静态密度。
+
+#### 动量方程
+
+$$\frac{d\mathbf{v}_i}{dt} = -\sum_j m_j \left(\frac{p_i}{\rho_i^2} + \frac{p_j}{\rho_j^2}\right) \nabla W_{ij} + \nu \sum_j m_j \frac{\mathbf{v}_j - \mathbf{v}_i}{\rho_j} \nabla^2 W_{ij} + \mathbf{g}$$
+
+第一项是压力梯度，第二项是粘性力，第三项是外力。
+
+### 2.4.2 基于位置的流体（Position-Based Fluids）
+
+PBF将流体不可压缩性作为约束，通过迭代投影保证密度恒定。
+
+#### 密度约束
+
+$$C_i(\mathbf{x}_1, ..., \mathbf{x}_n) = \frac{\rho_i}{\rho_0} - 1 = 0$$
+
+#### 位置修正
+
+使用拉格朗日乘子法：
+
+$$\Delta \mathbf{x}_i = -\frac{C_i}{\sum_k \|\nabla_{\mathbf{x}_k} C_i\|^2 + \epsilon} \sum_j \nabla_{\mathbf{x}_j} C_i$$
+
+其中梯度为：
+
+$$\nabla_{\mathbf{x}_j} C_i = \frac{1}{\rho_0} \begin{cases}
+\sum_k \nabla W_{ik} & \text{if } i = j \\
+-\nabla W_{ij} & \text{if } i \neq j
+\end{cases}$$
+
+#### 迭代求解算法
+
+```
+1. 预测位置：x* = x + Δt·v + Δt²·fext
+2. 寻找邻居粒子
+3. while iter < maxIter:
+   a. 计算密度ρi
+   b. 计算位置修正Δxi
+   c. 更新位置：x* = x* + Δx
+4. 更新速度：v = (x* - x) / Δt
+5. 应用涡旋约束和XSPH粘性
+```
+
+### 2.4.3 表面张力
+
+添加表面张力可以模拟水滴等现象：
+
+$$\mathbf{f}_{surface} = -\sigma \kappa \mathbf{n}$$
+
+其中：
+- $\sigma$ 是表面张力系数
+- $\kappa = -\nabla \cdot \mathbf{n}$ 是曲率
+- $\mathbf{n} = \nabla c$ 是表面法向（$c$ 是颜色场）
+
+### 2.4.4 边界处理
+
+**虚拟粒子法**：在边界生成镜像粒子
+**惩罚力法**：添加排斥力防止穿透
+**密度修正**：调整边界附近的核函数积分
+
+## 2.5 快速邻居搜索算法
+
+粒子方法的计算瓶颈在于邻居搜索。对于 $N$ 个粒子，暴力搜索需要 $O(N^2)$ 的复杂度。本节介绍将复杂度降至 $O(N)$ 的算法。
+
+### 2.5.1 均匀网格（Uniform Grid）
+
+最直观的空间划分方法。
+
+#### 基本原理
+
+将空间划分为边长为 $h$（影响半径）的立方体单元：
+
+$$\text{cell\_index} = \left\lfloor \frac{\mathbf{x} - \mathbf{x}_{min}}{h} \right\rfloor$$
+
+每个粒子只需搜索其所在单元及相邻的26个单元（3D情况）。
+
+#### 数据结构
+
+```
+struct UniformGrid {
+    vector<vector<int>> cells;  // cells[i] 存储第i个单元的粒子列表
+    vec3 min_bound, max_bound;
+    float cell_size;
+    ivec3 resolution;
+};
+```
+
+#### 构建算法
+
+```
+1. 清空所有单元
+2. for each particle i:
+   cell_id = compute_cell_id(particle[i].position)
+   cells[cell_id].push_back(i)
+```
+
+时间复杂度：$O(N)$
+
+#### 查询算法
+
+```
+neighbors = []
+cell_id = compute_cell_id(query_position)
+for each neighbor_cell in 3x3x3 neighborhood:
+    for each particle_id in cells[neighbor_cell]:
+        if distance(query_position, particle[particle_id].position) < h:
+            neighbors.push_back(particle_id)
+```
+
+平均时间复杂度：$O(1)$（假设粒子均匀分布）
+
+### 2.5.2 空间哈希（Spatial Hashing）
+
+均匀网格的内存优化版本。
+
+#### 哈希函数
+
+将3D网格坐标映射到一维哈希表：
+
+$$hash(i, j, k) = ((i \cdot p_1) \oplus (j \cdot p_2) \oplus (k \cdot p_3)) \mod M$$
+
+其中 $p_1, p_2, p_3$ 是大质数，$M$ 是哈希表大小。
+
+#### 冲突处理
+
+使用链表法处理哈希冲突：
+
+```
+struct HashEntry {
+    ivec3 cell_coord;
+    vector<int> particles;
+};
+
+unordered_map<int, vector<HashEntry>> hash_table;
+```
+
+### 2.5.3 紧凑哈希（Compact Hashing）
+
+进一步优化内存访问模式。
+
+#### Z-order曲线
+
+使用Morton编码将3D坐标映射到1D：
+
+```
+uint64_t morton_encode(uint x, uint y, uint z) {
+    uint64_t result = 0;
+    for (int i = 0; i < 21; i++) {
+        result |= ((x & (1 << i)) << (2*i))
+                | ((y & (1 << i)) << (2*i + 1))
+                | ((z & (1 << i)) << (2*i + 2));
+    }
+    return result;
+}
+```
+
+#### 排序优化
+
+1. 计算每个粒子的Morton码
+2. 根据Morton码排序粒子
+3. 相邻粒子在内存中连续，提高缓存命中率
+
+### 2.5.4 性能分析与优化
+
+#### 理论复杂度
+
+- 构建：$O(N)$
+- 单次查询：$O(k)$，其中 $k$ 是平均邻居数
+- 所有粒子查询：$O(N \cdot k)$
+
+#### 实际优化技巧
+
+1. **SIMD加速**：使用向量指令批量计算距离
+2. **并行构建**：使用原子操作并行插入粒子
+3. **内存预分配**：避免动态内存分配
+4. **自适应网格**：根据粒子密度调整网格分辨率
+
+### 2.5.5 GPU实现要点
+
+GPU上的邻居搜索需要特殊考虑：
+
+1. **避免动态内存**：使用固定大小的邻居列表
+2. **原子操作**：使用`atomicAdd`构建网格
+3. **共享内存**：缓存邻近单元的粒子数据
+4. **Warp发散**：平衡负载避免线程空闲
+
+```cuda
+__global__ void build_grid(Particle* particles, int* cell_start, int* cell_end) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= num_particles) return;
+    
+    int cell_id = compute_cell_id(particles[i].position);
+    particles[i].cell_id = cell_id;
+    
+    // 后续使用基数排序 + 前缀和构建cell_start/cell_end
+}
+```
+
+### 2.5.6 高级数据结构
+
+对于非均匀分布，考虑：
+
+1. **八叉树**：自适应空间划分
+2. **KD-树**：平衡的空间划分
+3. **BVH**：层次包围盒
+
+## 本章小结
+
+本章深入探讨了拉格朗日视角下的物理模拟方法。我们从最基础的弹簧质点系统出发，逐步构建了复杂的布料和流体模拟框架。
+
+**核心要点回顾**：
+
+1. **弹簧质点系统**：物理引擎的基石，包含了动力学模拟的所有要素
+   - 力的计算：弹簧力（Hooke定律）、阻尼力、外力
+   - 系统方程：$\mathbf{M}\ddot{\mathbf{q}} = \mathbf{f}(\mathbf{q}, \dot{\mathbf{q}}, t)$
+
+2. **时间积分器**：稳定性与精度的权衡
+   - 显式方法：简单高效但受CFL条件限制
+   - 隐式方法：无条件稳定但需求解线性系统
+   - Verlet积分：良好的能量守恒性
+
+3. **SPH方法**：通过核函数插值实现连续场
+   - 核心公式：$A(\mathbf{r}) = \sum_j m_j \frac{A_j}{\rho_j} W(\mathbf{r} - \mathbf{r}_j, h)$
+   - 关键在于选择合适的核函数
+
+4. **Position-Based方法**：将物理规律作为约束
+   - 迭代求解保证约束满足
+   - 适合实时应用
+
+5. **邻居搜索**：$O(N^2)$ → $O(N)$ 的性能飞跃
+   - 均匀网格：简单有效
+   - 空间哈希：内存优化
+   - 紧凑哈希：缓存友好
+
+## 练习题
+
+### 基础题
+
+**练习2.1** 推导二维弹簧质点系统的总动能和势能表达式。
+
+<details>
+<summary>提示</summary>
+动能：$T = \frac{1}{2}\sum_i m_i \|\mathbf{v}_i\|^2$，势能需要考虑弹簧的弹性势能。
+</details>
+
+<details>
+<summary>答案</summary>
+总动能：$$T = \frac{1}{2}\sum_{i=1}^N m_i (\dot{x}_i^2 + \dot{y}_i^2)$$
+
+总势能：$$V = \frac{1}{2}\sum_{(i,j) \in \text{springs}} k_{ij} (\|\mathbf{x}_j - \mathbf{x}_i\| - l_{ij}^0)^2 + \sum_{i=1}^N m_i g y_i$$
+
+其中第一项是弹簧势能，第二项是重力势能。
+</details>
+
+**练习2.2** 证明Verlet积分器的时间反演对称性。
+
+<details>
+<summary>提示</summary>
+考虑将时间步长取负值，验证轨迹的可逆性。
+</details>
+
+<details>
+<summary>答案</summary>
+Verlet格式：$\mathbf{x}^{n+1} = 2\mathbf{x}^n - \mathbf{x}^{n-1} + \Delta t^2 \mathbf{a}^n$
+
+令 $\tilde{\mathbf{x}}^k = \mathbf{x}^{N-k}$（时间反演），$\tilde{\Delta t} = -\Delta t$
+
+则：$\tilde{\mathbf{x}}^{k+1} = 2\tilde{\mathbf{x}}^k - \tilde{\mathbf{x}}^{k-1} + \tilde{\Delta t}^2 \mathbf{a}(\tilde{\mathbf{x}}^k)$
+
+展开后可得到相同的递推关系，证明了时间反演对称性。
+</details>
+
+**练习2.3** 计算SPH中Poly6核函数的归一化常数。
+
+<details>
+<summary>提示</summary>
+核函数需满足：$\int W(\mathbf{r}, h) d\mathbf{r} = 1$
+</details>
+
+<details>
+<summary>答案</summary>
+设 $W(r,h) = C(h^2 - r^2)^3$ for $r \leq h$
+
+球坐标下：
+$$\int W d\mathbf{r} = 4\pi C \int_0^h r^2(h^2-r^2)^3 dr = 1$$
+
+令 $u = h^2 - r^2$，计算积分得：
+$$C = \frac{315}{64\pi h^9}$$
+</details>
+
+### 挑战题
+
+**练习2.4** 设计一个自适应时间步长算法，使其能够：
+- 在系统稳定时使用较大步长
+- 在剧烈运动时自动减小步长
+- 保证总体误差在给定容差内
+
+<details>
+<summary>提示</summary>
+可以使用嵌入式Runge-Kutta方法估计局部误差。
+</details>
+
+<details>
+<summary>答案</summary>
+使用RK45方法：
+1. 计算4阶和5阶解：$\mathbf{x}_4$, $\mathbf{x}_5$
+2. 误差估计：$e = \|\mathbf{x}_5 - \mathbf{x}_4\|$
+3. 步长调整：
+   $$\Delta t_{new} = 0.9 \Delta t_{old} \left(\frac{\epsilon_{tol}}{e}\right)^{1/5}$$
+4. 若 $e > \epsilon_{tol}$，拒绝当前步并用新步长重算
+5. 限制步长变化率：$0.5 \leq \frac{\Delta t_{new}}{\Delta t_{old}} \leq 2.0$
+</details>
+
+**练习2.5** 分析并比较以下三种邻居搜索方法在不同粒子分布下的性能：
+- 均匀网格
+- KD-树
+- 八叉树
+
+考虑：(a) 均匀分布 (b) 高斯分布 (c) 表面分布
+
+<details>
+<summary>提示</summary>
+分析构建时间、查询时间和内存占用。
+</details>
+
+<details>
+<summary>答案</summary>
+均匀分布：
+- 均匀网格：构建$O(N)$，查询$O(1)$，内存$O(N_{cells})$
+- KD-树：构建$O(N\log N)$，查询$O(\log N)$，内存$O(N)$
+- 八叉树：构建$O(N\log N)$，查询$O(\log N)$，内存$O(N)$
+
+高斯分布（中心密集）：
+- 均匀网格：大量空单元，内存浪费
+- KD-树：自适应划分，性能良好
+- 八叉树：深度不均，查询性能下降
+
+表面分布：
+- 均匀网格：3D网格浪费严重
+- KD-树：能适应2D流形
+- 八叉树：需要大量细分
+
+结论：均匀分布用均匀网格，非均匀分布用KD-树。
+</details>
+
+**练习2.6** 推导SPH方法的动量守恒性，并分析数值误差来源。
+
+<details>
+<summary>提示</summary>
+利用核函数的对称性和牛顿第三定律。
+</details>
+
+<details>
+<summary>答案</summary>
+压力项的动量变化：
+$$\frac{d(m_i\mathbf{v}_i)}{dt} = -m_i\sum_j m_j \left(\frac{p_i}{\rho_i^2} + \frac{p_j}{\rho_j^2}\right) \nabla W_{ij}$$
+
+由于 $\nabla W_{ij} = -\nabla W_{ji}$，总动量变化：
+$$\frac{d\mathbf{P}_{total}}{dt} = \sum_i \frac{d(m_i\mathbf{v}_i)}{dt} = 0$$
+
+数值误差来源：
+1. 核函数截断误差
+2. 邻居列表的离散化
+3. 时间积分误差
+4. 边界处理的不对称性
+</details>
+
+**练习2.7** 设计一个混合时间积分方案，对不同刚度的弹簧使用不同的积分器。
+
+<details>
+<summary>提示</summary>
+考虑IMEX（Implicit-Explicit）方法。
+</details>
+
+<details>
+<summary>答案</summary>
+将力分解为刚性和非刚性部分：
+$$\mathbf{f} = \mathbf{f}_{stiff} + \mathbf{f}_{non-stiff}$$
+
+混合积分格式：
+$$\mathbf{v}^{n+1} = \mathbf{v}^n + \Delta t \mathbf{M}^{-1}[\mathbf{f}_{non-stiff}^n + \mathbf{f}_{stiff}^{n+1}]$$
+
+实现步骤：
+1. 根据刚度系数 $k$ 分类弹簧：$k > k_{threshold}$ 为刚性
+2. 显式计算非刚性力
+3. 隐式求解刚性力：
+   $$(\mathbf{M} - \Delta t^2 \mathbf{K}_{stiff})\Delta\mathbf{v} = \Delta t(\mathbf{f}_{non-stiff} + \mathbf{f}_{stiff}^n)$$
+4. 更新速度和位置
+
+优势：大时间步长 + 局部精确性。
+</details>
+
+## 常见陷阱与错误
+
+### 1. 数值稳定性问题
+
+**陷阱**：使用过大的时间步长导致爆炸
+```
+// 错误：固定大步长
+dt = 0.1;  // 对于高刚度系统可能不稳定
+```
+
+**解决**：动态调整步长或使用隐式方法
+
+### 2. 邻居搜索边界错误
+
+**陷阱**：忘记处理周期边界或网格边缘
+```
+// 错误：直接取模可能导致负索引
+cell_x = (int)(x / cell_size) % grid_size;
+```
+
+**解决**：正确处理负坐标和越界情况
+
+### 3. SPH密度计算不准
+
+**陷阱**：边界附近粒子密度偏低
+```
+// 问题：边界粒子缺少邻居
+density = sum(m_j * W(r_ij))
+```
+
+**解决**：使用虚拟粒子或密度修正
+
+### 4. 弹簧力计算符号错误
+
+**陷阱**：力的方向计算错误导致系统不稳定
+```
+// 错误：符号可能反了
+F = k * (length - rest_length) * direction
+```
+
+**解决**：仔细验证力的方向，确保满足牛顿第三定律
+
+### 5. 内存访问模式
+
+**陷阱**：随机访问粒子数据导致缓存未命中
+```
+// 低效：随机访问
+for (auto& neighbor : neighbors) {
+    force += compute_force(particles[neighbor]);
+}
+```
+
+**解决**：数据排序和预取优化
+
+## 最佳实践检查清单
+
+### 设计阶段
+- [ ] 选择合适的粒子表示（质点、刚体、可变形体）
+- [ ] 确定所需的物理精度和性能要求
+- [ ] 评估显式vs隐式积分的权衡
+- [ ] 设计可扩展的数据结构
+
+### 实现阶段
+- [ ] 验证力计算的对称性和守恒性
+- [ ] 实现稳定性监测（能量、动量）
+- [ ] 添加碰撞检测和响应
+- [ ] 优化内存布局和访问模式
+
+### 调试阶段
+- [ ] 单元测试每个力的计算
+- [ ] 验证简单系统的解析解
+- [ ] 检查数值稳定性条件
+- [ ] 分析性能瓶颈
+
+### 优化阶段
+- [ ] 并行化力计算和邻居搜索
+- [ ] 使用SIMD指令加速
+- [ ] 实现自适应时间步长
+- [ ] 考虑GPU加速
+
+### 验证阶段
+- [ ] 对比已知标准测试案例
+- [ ] 检验物理守恒量
+- [ ] 测试极端情况（高速、大变形）
+- [ ] 评估不同参数下的鲁棒性
