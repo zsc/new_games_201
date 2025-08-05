@@ -4,140 +4,419 @@
 
 ## 3.1 有限元方法的弱形式推导
 
-有限元方法是连续介质力学数值求解的基石。与有限差分方法直接离散微分方程不同，FEM从能量原理出发，通过变分方法得到弱形式方程。
+有限元方法是连续介质力学数值求解的基石。与有限差分方法直接离散微分方程不同，FEM从能量原理出发，通过变分方法得到弱形式方程。这种方法的优势在于自然满足力的平衡，降低了对解的光滑性要求，并且能够灵活处理复杂几何和边界条件。
 
 ### 3.1.1 从强形式到弱形式
 
 考虑弹性体的平衡方程（强形式）：
 $$-\nabla \cdot \boldsymbol{\sigma} = \mathbf{f} \quad \text{在 } \Omega \text{ 内}$$
 
-其中 $\boldsymbol{\sigma}$ 是应力张量，$\mathbf{f}$ 是体力密度。边界条件包括：
+其中 $\boldsymbol{\sigma}$ 是Cauchy应力张量，$\mathbf{f}$ 是体力密度（如重力）。这个方程表达了每个物质点的力平衡：应力的散度加上体力等于零（静力学情况）。
+
+边界 $\partial\Omega = \Gamma_u \cup \Gamma_t$ 分为两部分，分别施加：
 - 位移边界条件（Dirichlet）：$\mathbf{u} = \overline{\mathbf{u}}$ 在 $\Gamma_u$ 上
 - 力边界条件（Neumann）：$\boldsymbol{\sigma} \cdot \mathbf{n} = \overline{\mathbf{t}}$ 在 $\Gamma_t$ 上
 
-将平衡方程乘以测试函数 $\mathbf{v}$（满足 $\mathbf{v} = \mathbf{0}$ 在 $\Gamma_u$ 上）并在域内积分：
+其中 $\mathbf{n}$ 是外法向量，$\overline{\mathbf{t}}$ 是施加的表面力。
+
+**弱形式推导的核心思想**：将强形式方程乘以一个任意的测试函数（也称虚位移）$\mathbf{v} \in \mathcal{V}$，其中函数空间：
+$$\mathcal{V} = \{\mathbf{v} : \mathbf{v} \in H^1(\Omega), \mathbf{v} = \mathbf{0} \text{ 在 } \Gamma_u \text{ 上}\}$$
+
+这里 $H^1(\Omega)$ 是Sobolev空间，包含所有平方可积且一阶导数平方可积的函数。
+
+将平衡方程乘以测试函数并在域内积分：
 $$-\int_\Omega \mathbf{v} \cdot (\nabla \cdot \boldsymbol{\sigma}) \, d\Omega = \int_\Omega \mathbf{v} \cdot \mathbf{f} \, d\Omega$$
 
-应用分部积分：
-$$\int_\Omega \nabla \mathbf{v} : \boldsymbol{\sigma} \, d\Omega - \int_{\partial\Omega} \mathbf{v} \cdot (\boldsymbol{\sigma} \cdot \mathbf{n}) \, d\Gamma = \int_\Omega \mathbf{v} \cdot \mathbf{f} \, d\Omega$$
+应用分部积分公式（格林公式的张量形式）：
+$$\int_\Omega \mathbf{v} \cdot (\nabla \cdot \boldsymbol{\sigma}) \, d\Omega = -\int_\Omega \nabla \mathbf{v} : \boldsymbol{\sigma} \, d\Omega + \int_{\partial\Omega} \mathbf{v} \cdot (\boldsymbol{\sigma} \cdot \mathbf{n}) \, d\Gamma$$
 
-考虑边界条件，得到弱形式：
+这里使用了双点积运算 $\nabla \mathbf{v} : \boldsymbol{\sigma} = \sum_{i,j} \frac{\partial v_i}{\partial x_j} \sigma_{ij}$。
+
+代入并利用测试函数在 $\Gamma_u$ 上为零的性质：
 $$\int_\Omega \nabla \mathbf{v} : \boldsymbol{\sigma} \, d\Omega = \int_\Omega \mathbf{v} \cdot \mathbf{f} \, d\Omega + \int_{\Gamma_t} \mathbf{v} \cdot \overline{\mathbf{t}} \, d\Gamma$$
+
+这就是弹性力学的弱形式，也称为虚功原理：内部虚功等于外部虚功。
 
 ### 3.1.2 变分原理与能量最小化
 
-弱形式等价于最小势能原理。系统的总势能为：
+弱形式等价于最小势能原理。对于超弹性材料，系统的总势能泛函为：
 $$\Pi(\mathbf{u}) = \int_\Omega \Psi(\mathbf{F}) \, d\Omega - \int_\Omega \mathbf{u} \cdot \mathbf{f} \, d\Omega - \int_{\Gamma_t} \mathbf{u} \cdot \overline{\mathbf{t}} \, d\Gamma$$
 
-其中 $\Psi$ 是应变能密度函数，$\mathbf{F} = \mathbf{I} + \nabla \mathbf{u}$ 是变形梯度。
+其中：
+- $\Psi(\mathbf{F})$ 是应变能密度函数，依赖于变形梯度 $\mathbf{F} = \mathbf{I} + \nabla \mathbf{u}$
+- 第一项是内能（弹性势能）
+- 第二、三项是外力势能
 
-平衡位形满足：
-$$\delta \Pi = 0 \quad \forall \delta \mathbf{u}$$
+对于线弹性材料，应变能密度函数为：
+$$\Psi = \frac{1}{2} \boldsymbol{\varepsilon} : \mathbb{C} : \boldsymbol{\varepsilon} = \frac{1}{2} \lambda (\text{tr}\boldsymbol{\varepsilon})^2 + \mu \boldsymbol{\varepsilon} : \boldsymbol{\varepsilon}$$
 
-这正是弱形式的另一种表述。
+其中 $\boldsymbol{\varepsilon} = \frac{1}{2}(\nabla \mathbf{u} + \nabla \mathbf{u}^T)$ 是线性应变张量，$\lambda$ 和 $\mu$ 是Lamé常数。
+
+平衡位形对应于势能的驻点：
+$$\delta \Pi = \frac{d}{d\epsilon}\Pi(\mathbf{u} + \epsilon \delta \mathbf{u})\bigg|_{\epsilon=0} = 0 \quad \forall \delta \mathbf{u} \in \mathcal{V}$$
+
+计算变分：
+$$\delta \Pi = \int_\Omega \frac{\partial \Psi}{\partial \mathbf{F}} : \nabla \delta \mathbf{u} \, d\Omega - \int_\Omega \delta \mathbf{u} \cdot \mathbf{f} \, d\Omega - \int_{\Gamma_t} \delta \mathbf{u} \cdot \overline{\mathbf{t}} \, d\Gamma$$
+
+利用应力-应变关系 $\boldsymbol{\sigma} = \frac{\partial \Psi}{\partial \mathbf{F}}$（对于小变形情况），我们恢复了弱形式方程。
+
+**重要性质**：
+1. 对于线弹性问题，势能泛函是二次的，因此驻点唯一且为全局最小值
+2. 对于非线性问题，可能存在多个驻点，需要考虑稳定性
+3. 最小势能原理提供了FEM的理论基础和误差估计框架
 
 ### 3.1.3 离散化与形函数
 
-将域 $\Omega$ 划分为有限个单元，在每个单元内用形函数插值：
+有限元离散化的核心是用有限维空间逼近无限维函数空间。将域 $\Omega$ 划分为 $n_e$ 个非重叠单元：
+$$\Omega = \bigcup_{e=1}^{n_e} \Omega_e, \quad \Omega_i \cap \Omega_j = \emptyset \text{ if } i \neq j$$
+
+在每个单元内，位移场用形函数插值表示：
 $$\mathbf{u}^h(\mathbf{x}) = \sum_{i=1}^{n} N_i(\mathbf{x}) \mathbf{u}_i$$
 
-其中 $N_i$ 是形函数，$\mathbf{u}_i$ 是节点位移。
+其中：
+- $n$ 是总节点数
+- $N_i(\mathbf{x})$ 是与节点 $i$ 关联的全局形函数
+- $\mathbf{u}_i$ 是节点 $i$ 的位移向量
 
-代入弱形式，得到离散系统：
+形函数需要满足的性质：
+1. **插值性**：$N_i(\mathbf{x}_j) = \delta_{ij}$（Kronecker delta）
+2. **单位分解**：$\sum_i N_i(\mathbf{x}) = 1$
+3. **紧支撑性**：$N_i$ 仅在包含节点 $i$ 的单元内非零
+
+应变-位移关系的离散形式：
+$$\boldsymbol{\varepsilon}^h = \sum_{i=1}^{n} \mathbf{B}_i \mathbf{u}_i$$
+
+其中应变-位移矩阵 $\mathbf{B}_i$ 包含形函数的导数：
+$$\mathbf{B}_i = \begin{bmatrix}
+\frac{\partial N_i}{\partial x} & 0 & 0 \\
+0 & \frac{\partial N_i}{\partial y} & 0 \\
+0 & 0 & \frac{\partial N_i}{\partial z} \\
+\frac{\partial N_i}{\partial y} & \frac{\partial N_i}{\partial x} & 0 \\
+0 & \frac{\partial N_i}{\partial z} & \frac{\partial N_i}{\partial y} \\
+\frac{\partial N_i}{\partial z} & 0 & \frac{\partial N_i}{\partial x}
+\end{bmatrix}$$
+
+将离散位移场代入弱形式，并利用测试函数的任意性，得到线性方程组：
 $$\mathbf{K} \mathbf{U} = \mathbf{F}$$
 
-其中刚度矩阵元素为：
-$$K_{ij} = \int_\Omega \mathbf{B}_i^T \mathbf{D} \mathbf{B}_j \, d\Omega$$
+其中全局刚度矩阵通过单元贡献组装：
+$$\mathbf{K} = \bigcup_{e=1}^{n_e} \mathbf{K}^e$$
 
-$\mathbf{B}_i$ 是应变-位移矩阵，$\mathbf{D}$ 是材料刚度矩阵。
+单元刚度矩阵：
+$$K_{ij}^e = \int_{\Omega_e} \mathbf{B}_i^T \mathbf{D} \mathbf{B}_j \, d\Omega$$
+
+这里 $\mathbf{D}$ 是材料刚度矩阵，对于各向同性线弹性材料：
+$$\mathbf{D} = \frac{E}{(1+\nu)(1-2\nu)} \begin{bmatrix}
+1-\nu & \nu & \nu & 0 & 0 & 0 \\
+\nu & 1-\nu & \nu & 0 & 0 & 0 \\
+\nu & \nu & 1-\nu & 0 & 0 & 0 \\
+0 & 0 & 0 & \frac{1-2\nu}{2} & 0 & 0 \\
+0 & 0 & 0 & 0 & \frac{1-2\nu}{2} & 0 \\
+0 & 0 & 0 & 0 & 0 & \frac{1-2\nu}{2}
+\end{bmatrix}$$
 
 ## 3.2 六面体与四面体网格的FEM实现
 
-不同的网格类型各有优劣。六面体网格精度高但生成困难，四面体网格灵活但需要更多单元。
+网格类型的选择直接影响求解精度、计算效率和实现复杂度。六面体网格在规则几何上表现优异，而四面体网格在处理复杂几何时更加灵活。理解不同单元类型的数学基础和实现细节，是构建高效FEM求解器的关键。
 
 ### 3.2.1 六面体单元
 
-八节点六面体单元使用三线性形函数：
+**八节点六面体单元（Hex8）** 是工程计算中最常用的单元类型之一。其优势在于：精度高、收敛性好、每个自由度的计算成本低。
+
+#### 参考单元与形函数
+
+在参考坐标系 $(\xi, \eta, \zeta) \in [-1,1]^3$ 中，八个节点的位置为：
+$$\begin{align}
+&\text{节点1: } (-1, -1, -1), \quad \text{节点2: } (1, -1, -1) \\
+&\text{节点3: } (1, 1, -1), \quad \text{节点4: } (-1, 1, -1) \\
+&\text{节点5: } (-1, -1, 1), \quad \text{节点6: } (1, -1, 1) \\
+&\text{节点7: } (1, 1, 1), \quad \text{节点8: } (-1, 1, 1)
+\end{align}$$
+
+三线性形函数定义为：
 $$N_i(\xi, \eta, \zeta) = \frac{1}{8}(1 + \xi_i\xi)(1 + \eta_i\eta)(1 + \zeta_i\zeta)$$
 
-其中 $(\xi_i, \eta_i, \zeta_i)$ 是第 $i$ 个节点在参考单元中的坐标。
+形函数的导数（在参考坐标系中）：
+$$\begin{align}
+\frac{\partial N_i}{\partial \xi} &= \frac{1}{8}\xi_i(1 + \eta_i\eta)(1 + \zeta_i\zeta) \\
+\frac{\partial N_i}{\partial \eta} &= \frac{1}{8}(1 + \xi_i\xi)\eta_i(1 + \zeta_i\zeta) \\
+\frac{\partial N_i}{\partial \zeta} &= \frac{1}{8}(1 + \xi_i\xi)(1 + \eta_i\eta)\zeta_i
+\end{align}$$
 
-雅可比矩阵用于坐标变换：
-$$\mathbf{J} = \frac{\partial \mathbf{x}}{\partial \boldsymbol{\xi}} = \sum_{i=1}^{8} \mathbf{x}_i \otimes \nabla_{\boldsymbol{\xi}} N_i$$
+#### 等参变换与雅可比矩阵
 
-积分使用高斯积分：
-$$\int_{\Omega_e} f(\mathbf{x}) \, d\Omega = \int_{-1}^{1} \int_{-1}^{1} \int_{-1}^{1} f(\mathbf{x}(\boldsymbol{\xi})) |\mathbf{J}| \, d\xi d\eta d\zeta \approx \sum_{g} w_g f(\mathbf{x}_g) |\mathbf{J}_g|$$
+物理坐标和参考坐标通过等参变换关联：
+$$\mathbf{x}(\xi, \eta, \zeta) = \sum_{i=1}^{8} N_i(\xi, \eta, \zeta) \mathbf{x}_i$$
+
+雅可比矩阵定义坐标变换的局部线性近似：
+$$\mathbf{J} = \frac{\partial \mathbf{x}}{\partial \boldsymbol{\xi}} = \begin{bmatrix}
+\frac{\partial x}{\partial \xi} & \frac{\partial y}{\partial \xi} & \frac{\partial z}{\partial \xi} \\
+\frac{\partial x}{\partial \eta} & \frac{\partial y}{\partial \eta} & \frac{\partial z}{\partial \eta} \\
+\frac{\partial x}{\partial \zeta} & \frac{\partial y}{\partial \zeta} & \frac{\partial z}{\partial \zeta}
+\end{bmatrix} = \sum_{i=1}^{8} \mathbf{x}_i \otimes \nabla_{\boldsymbol{\xi}} N_i$$
+
+形函数在物理坐标中的导数通过链式法则计算：
+$$\nabla_{\mathbf{x}} N_i = \mathbf{J}^{-T} \nabla_{\boldsymbol{\xi}} N_i$$
+
+#### 数值积分
+
+六面体单元通常使用 $2 \times 2 \times 2$ 高斯积分（完全积分）：
+$$\int_{\Omega_e} f(\mathbf{x}) \, d\Omega = \int_{-1}^{1} \int_{-1}^{1} \int_{-1}^{1} f(\mathbf{x}(\boldsymbol{\xi})) \det(\mathbf{J}) \, d\xi d\eta d\zeta \approx \sum_{g=1}^{8} w_g f(\mathbf{x}_g) \det(\mathbf{J}_g)$$
+
+高斯点位置：$\xi_g, \eta_g, \zeta_g = \pm 1/\sqrt{3}$，权重：$w_g = 1$。
+
+**单元质量指标**：
+- 雅可比行列式：$\det(\mathbf{J}) > 0$（保证单元不翻转）
+- 长宽比：评估单元的伸长程度
+- 扭曲度：评估单元面的平面性偏离
 
 ### 3.2.2 四面体单元
 
-四节点四面体使用线性形函数，可用体积坐标表示：
-$$N_i = L_i = \frac{V_i}{V}$$
+**四节点四面体单元（Tet4）** 是自动网格生成的首选，特别适合复杂几何。虽然精度低于六面体，但其简单性和灵活性使其在许多应用中不可或缺。
 
-其中 $V_i$ 是由点 $\mathbf{x}$ 和三角形面 $i$ 构成的四面体体积。
+#### 体积坐标系
 
-常应变单元的 $\mathbf{B}$ 矩阵是常数：
-$$\mathbf{B} = \frac{1}{6V} \begin{bmatrix}
-b_1 & 0 & 0 & b_2 & 0 & 0 & \cdots \\
-0 & c_1 & 0 & 0 & c_2 & 0 & \cdots \\
-0 & 0 & d_1 & 0 & 0 & d_2 & \cdots \\
-c_1 & b_1 & 0 & c_2 & b_2 & 0 & \cdots \\
-0 & d_1 & c_1 & 0 & d_2 & c_2 & \cdots \\
-d_1 & 0 & b_1 & d_2 & 0 & b_2 & \cdots
+四面体的体积坐标（重心坐标）$L_i$ 定义为：
+$$L_i = \frac{V_i}{V}, \quad i = 1,2,3,4$$
+
+其中 $V_i$ 是由点 $\mathbf{x}$ 和对面（去掉节点 $i$ 的三角形）构成的四面体体积，$V$ 是整个四面体体积。
+
+体积计算公式：
+$$V = \frac{1}{6}\det\begin{bmatrix}
+x_1 & y_1 & z_1 & 1 \\
+x_2 & y_2 & z_2 & 1 \\
+x_3 & y_3 & z_3 & 1 \\
+x_4 & y_4 & z_4 & 1
 \end{bmatrix}$$
+
+线性形函数恰好等于体积坐标：$N_i = L_i$。
+
+#### 形函数导数
+
+体积坐标的导数可以通过几何关系直接计算：
+$$\nabla L_i = -\frac{\mathbf{n}_i A_i}{3V}$$
+
+其中 $\mathbf{n}_i$ 是对面的外法向量，$A_i$ 是对面的面积。
+
+对于线性四面体，应变是常数，因此 $\mathbf{B}$ 矩阵在整个单元内保持不变：
+$$\mathbf{B} = \frac{1}{6V} \begin{bmatrix}
+b_1 & 0 & 0 & b_2 & 0 & 0 & b_3 & 0 & 0 & b_4 & 0 & 0 \\
+0 & c_1 & 0 & 0 & c_2 & 0 & 0 & c_3 & 0 & 0 & c_4 & 0 \\
+0 & 0 & d_1 & 0 & 0 & d_2 & 0 & 0 & d_3 & 0 & 0 & d_4 \\
+c_1 & b_1 & 0 & c_2 & b_2 & 0 & c_3 & b_3 & 0 & c_4 & b_4 & 0 \\
+0 & d_1 & c_1 & 0 & d_2 & c_2 & 0 & d_3 & c_3 & 0 & d_4 & c_4 \\
+d_1 & 0 & b_1 & d_2 & 0 & b_2 & d_3 & 0 & b_3 & d_4 & 0 & b_4
+\end{bmatrix}$$
+
+其中：
+$$b_i = (-1)^i(y_j - y_k)(z_k - z_l) + (y_k - y_l)(z_j - z_k)$$
+$$c_i = (-1)^i(z_j - z_k)(x_k - x_l) + (z_k - z_l)(x_j - x_k)$$
+$$d_i = (-1)^i(x_j - x_k)(y_k - y_l) + (x_k - x_l)(y_j - y_k)$$
+
+这里 $(i,j,k,l)$ 是 $(1,2,3,4)$ 的循环排列。
 
 ### 3.2.3 锁定现象与缓解策略
 
-不可压缩材料（$\nu \approx 0.5$）会导致体积锁定。常用缓解方法包括：
+体积锁定是不可压缩或近不可压缩材料（$\nu \to 0.5$）的主要数值问题。当泊松比接近0.5时，体积模量 $K = E/[3(1-2\nu)]$ 趋于无穷，导致体积应变被过度约束。
 
-1. **选择性减缩积分**：对体积项使用低阶积分
-2. **混合格式**：引入压力作为独立变量
-3. **增强应变方法**：在应变场中加入非协调模式
+#### 锁定的数学机理
 
-对于线弹性材料，分离体积和偏差部分：
+对于完全积分的低阶单元，体积约束条件：
+$$\text{tr}(\boldsymbol{\varepsilon}) = \nabla \cdot \mathbf{u} = 0$$
+
+在单元级别施加了过多的约束，导致位移场过度刚化。以4节点四边形为例，每个积分点施加一个约束，4个积分点共4个约束，而单元只有8个自由度，扣除刚体运动后只剩2个变形模式。
+
+#### 选择性减缩积分（B-bar方法）
+
+将应变分解为体积和偏差部分：
+$$\boldsymbol{\varepsilon} = \frac{1}{3}\text{tr}(\boldsymbol{\varepsilon})\mathbf{I} + \text{dev}(\boldsymbol{\varepsilon})$$
+
+对应的应力分解：
 $$\boldsymbol{\sigma} = K \text{tr}(\boldsymbol{\varepsilon}) \mathbf{I} + 2\mu \text{dev}(\boldsymbol{\varepsilon})$$
 
-其中 $K$ 是体积模量，$\mu$ 是剪切模量。
+B-bar方法的核心思想是对体积应变使用单元平均值：
+$$\overline{\mathbf{B}} = \mathbf{B}_{\text{dev}} + \frac{1}{3}\overline{\mathbf{B}_{\text{vol}}} \mathbf{m} \mathbf{m}^T$$
+
+其中 $\mathbf{m} = [1, 1, 1, 0, 0, 0]^T$，$\overline{\mathbf{B}_{\text{vol}}}$ 是体积部分的单元平均。
+
+#### 混合格式
+
+引入压力 $p$ 作为独立变量，形成混合变分原理：
+$$\begin{align}
+\int_\Omega \text{dev}(\boldsymbol{\varepsilon}) : 2\mu \text{dev}(\boldsymbol{\varepsilon}) \, d\Omega &+ \int_\Omega p \nabla \cdot \mathbf{v} \, d\Omega = \int_\Omega \mathbf{v} \cdot \mathbf{f} \, d\Omega \\
+\int_\Omega q \left(\nabla \cdot \mathbf{u} - \frac{p}{K}\right) \, d\Omega &= 0
+\end{align}$$
+
+这导致鞍点问题：
+$$\begin{bmatrix} \mathbf{A} & \mathbf{B}^T \\ \mathbf{B} & -\mathbf{C} \end{bmatrix} \begin{bmatrix} \mathbf{U} \\ \mathbf{P} \end{bmatrix} = \begin{bmatrix} \mathbf{F} \\ \mathbf{0} \end{bmatrix}$$
+
+稳定性要求满足inf-sup条件（LBB条件）。
 
 ## 3.3 边界条件处理技巧
 
-正确处理边界条件对数值稳定性和精度至关重要。
+边界条件的正确施加是有限元分析成功的关键。不当的处理可能导致方程组奇异、收敛困难或精度损失。本节详细讨论各类边界条件的数学基础和实现技巧。
 
 ### 3.3.1 位移边界条件
 
-强制边界条件的实现方法：
+位移边界条件（Dirichlet条件）要求某些自由度取预定值。从数学角度看，这是对解空间的约束，需要在保持系统对称性和稳定性的前提下施加。
 
-1. **直接置换法**：
-   - 将约束自由度对应的方程替换为 $u_i = \overline{u}_i$
-   - 修改右端项：$F_j = F_j - K_{ji}\overline{u}_i$
+#### 直接置换法（行列消元法）
+
+最直观的方法是直接修改线性系统。对于约束 $u_i = \overline{u}_i$：
+
+1. **保持对称性的实现**：
+   ```
+   对于第i个约束自由度：
+   - 将K的第i行和第i列移到右端项
+   - 设置 K[i,i] = 1, K[i,j] = K[j,i] = 0 (j≠i)
+   - 修改载荷：F[j] = F[j] - K[j,i] * ū[i]
+   - 设置 F[i] = ū[i]
+   ```
+
+2. **矩阵形式**：
+   原系统：
+   $$\begin{bmatrix} K_{aa} & K_{ab} \\ K_{ba} & K_{bb} \end{bmatrix} \begin{bmatrix} U_a \\ U_b \end{bmatrix} = \begin{bmatrix} F_a \\ F_b \end{bmatrix}$$
    
-2. **罚函数法**：
-   - 在刚度矩阵对角元加入大数：$K_{ii} = K_{ii} + \alpha$
-   - 修改载荷：$F_i = F_i + \alpha \overline{u}_i$
-   
-3. **拉格朗日乘子法**：
-   扩展系统方程：
-   $$\begin{bmatrix} \mathbf{K} & \mathbf{C}^T \\ \mathbf{C} & \mathbf{0} \end{bmatrix} \begin{bmatrix} \mathbf{U} \\ \boldsymbol{\lambda} \end{bmatrix} = \begin{bmatrix} \mathbf{F} \\ \mathbf{g} \end{bmatrix}$$
+   其中 $U_b = \overline{U}_b$ 是约束自由度。修改后：
+   $$K_{aa} U_a = F_a - K_{ab} \overline{U}_b$$
+
+#### 罚函数法
+
+罚函数法通过在能量泛函中添加惩罚项来近似满足约束：
+$$\Pi_{\alpha}(\mathbf{u}) = \Pi(\mathbf{u}) + \frac{\alpha}{2} \sum_i (u_i - \overline{u}_i)^2$$
+
+导致修改后的刚度矩阵和载荷向量：
+$$\tilde{K}_{ii} = K_{ii} + \alpha, \quad \tilde{F}_i = F_i + \alpha \overline{u}_i$$
+
+**参数选择**：
+- $\alpha$ 太小：约束满足不精确
+- $\alpha$ 太大：矩阵条件数恶化
+- 经验选择：$\alpha = 10^3 \sim 10^6 \times \max(K_{ii})$
+
+**优势**：
+- 保持矩阵规模不变
+- 实现简单，易于并行化
+- 适合处理接触等非线性约束
+
+#### 拉格朗日乘子法
+
+引入拉格朗日乘子 $\lambda$ 作为约束反力：
+$$L(\mathbf{u}, \boldsymbol{\lambda}) = \Pi(\mathbf{u}) + \sum_i \lambda_i (u_i - \overline{u}_i)$$
+
+导致扩展的鞍点系统：
+$$\begin{bmatrix} \mathbf{K} & \mathbf{C}^T \\ \mathbf{C} & \mathbf{0} \end{bmatrix} \begin{bmatrix} \mathbf{U} \\ \boldsymbol{\lambda} \end{bmatrix} = \begin{bmatrix} \mathbf{F} \\ \mathbf{g} \end{bmatrix}$$
+
+其中 $\mathbf{C}$ 是约束矩阵，$\mathbf{g}$ 是约束值向量。
+
+**数值考虑**：
+- 鞍点系统需要特殊求解器
+- 零对角块可能导致数值不稳定
+- 可使用增广拉格朗日法改善条件数
 
 ### 3.3.2 周期性边界条件
 
-对于周期性结构，需要强制对应节点的位移关系：
-$$\mathbf{u}(\mathbf{x} + \mathbf{L}) = \mathbf{u}(\mathbf{x}) + \mathbf{F} \cdot \mathbf{L}$$
+周期性边界条件在多尺度分析、代表性体积元（RVE）计算和晶体塑性模拟中广泛应用。
 
-其中 $\mathbf{F}$ 是宏观变形梯度。
+#### 数学描述
 
-实现时使用主从节点方法：
-1. 识别配对的边界节点
-2. 消除从节点自由度
-3. 在组装时处理贡献关系
+对于周期性单胞，位移场分解为：
+$$\mathbf{u}(\mathbf{x}) = \overline{\boldsymbol{\varepsilon}} \cdot \mathbf{x} + \tilde{\mathbf{u}}(\mathbf{x})$$
+
+其中 $\overline{\boldsymbol{\varepsilon}}$ 是宏观应变，$\tilde{\mathbf{u}}$ 是周期性波动。
+
+周期性条件要求：
+$$\tilde{\mathbf{u}}(\mathbf{x} + \mathbf{L}_i) = \tilde{\mathbf{u}}(\mathbf{x})$$
+
+对于相对的边界节点对 $(+,-)$：
+$$\mathbf{u}^+ - \mathbf{u}^- = \overline{\boldsymbol{\varepsilon}} \cdot (\mathbf{x}^+ - \mathbf{x}^-)$$
+
+#### 实现策略
+
+1. **主从节点法**：
+   - 选择一侧为主节点，另一侧为从节点
+   - 从节点自由度表示为：$\mathbf{u}^- = \mathbf{u}^+ - \Delta\mathbf{u}$
+   - 在组装时累加从节点贡献到主节点
+
+2. **约束方程法**：
+   使用拉格朗日乘子或罚函数施加线性约束：
+   $$\mathbf{C}_{\text{per}} \mathbf{U} = \mathbf{g}_{\text{per}}$$
+
+3. **角点处理**：
+   - 角点同时属于多个面，需要特殊处理
+   - 通常选择一个角点作为参考，其他角点相对于它约束
+
+#### 宏观载荷施加
+
+施加宏观应变 $\overline{\boldsymbol{\varepsilon}}$：
+$$\mathbf{F}_{\text{macro}} = \int_{\partial\Omega} \mathbf{t} \otimes \mathbf{x} \, dS$$
+
+通过Hill-Mandel条件保证能量一致性：
+$$\overline{\boldsymbol{\sigma}} : \overline{\boldsymbol{\varepsilon}} = \frac{1}{V} \int_\Omega \boldsymbol{\sigma} : \boldsymbol{\varepsilon} \, dV$$
 
 ### 3.3.3 接触边界条件
 
-接触问题需要满足Kuhn-Tucker条件：
-- 不可穿透：$g_N \geq 0$
-- 接触力非负：$t_N \geq 0$  
-- 互补条件：$g_N \cdot t_N = 0$
+接触是典型的单边约束问题，涉及几何非线性和状态切换。
 
-常用算法包括罚函数法、拉格朗日乘子法和增广拉格朗日法。
+#### Hertz-Signorini-Moreau条件
+
+接触条件的数学表述：
+$$\begin{cases}
+g_N \geq 0 & \text{（间隙非负）} \\
+t_N \leq 0 & \text{（压力非正）} \\
+g_N \cdot t_N = 0 & \text{（互补条件）}
+\end{cases}$$
+
+对于摩擦接触，还需满足Coulomb定律：
+$$\begin{cases}
+\|\mathbf{t}_T\| \leq \mu |t_N| & \text{（粘着）} \\
+\|\mathbf{t}_T\| = \mu |t_N| \Rightarrow \exists \lambda > 0: \dot{\mathbf{g}}_T = -\lambda \mathbf{t}_T & \text{（滑动）}
+\end{cases}$$
+
+#### 数值方法
+
+1. **罚函数法**：
+   $$t_N = \begin{cases}
+   -\epsilon_N g_N & \text{if } g_N < 0 \\
+   0 & \text{otherwise}
+   \end{cases}$$
+   
+   切向采用弹性-滑动模型：
+   $$\mathbf{t}_T = \begin{cases}
+   -\epsilon_T \mathbf{g}_T & \text{if } \|\epsilon_T \mathbf{g}_T\| < \mu |t_N| \\
+   -\mu |t_N| \frac{\mathbf{g}_T}{\|\mathbf{g}_T\|} & \text{otherwise}
+   \end{cases}$$
+
+2. **增广拉格朗日法**：
+   结合拉格朗日乘子和罚函数：
+   $$t_N = \lambda_N - \epsilon_N g_N$$
+   
+   通过Uzawa算法更新乘子：
+   $$\lambda_N^{k+1} = \max(0, \lambda_N^k - \epsilon_N g_N^k)$$
+
+3. **Active Set策略**：
+   - 预测接触状态（接触/分离）
+   - 求解约束问题
+   - 检查违反的约束并更新活动集
+   - 迭代直到收敛
+
+#### 接触搜索
+
+高效的接触检测对大规模问题至关重要：
+
+1. **空间划分**：
+   - 包围盒层次（BVH）
+   - 八叉树/四叉树
+   - 空间哈希
+
+2. **主从面识别**：
+   - 基于法向的投影
+   - 最近点搜索
+   - 保守的穿透检测
+
+3. **接触积分**：
+   - 节点-面接触：简单但可能不守恒
+   - 面-面接触：守恒但实现复杂
+   - Mortar方法：数学严格但计算昂贵
 
 ## 3.4 可逆有限元与隐式求解器
 
