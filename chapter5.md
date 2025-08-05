@@ -34,7 +34,13 @@ $$\frac{\partial \phi}{\partial t} + u \frac{\partial \phi}{\partial x} = 0$$
 
 $$\hat{f}_k = \sum_{j=0}^{2} c_{kj} f_{i-k+j}$$
 
-其中系数$c_{kj}$由泰勒展开确定。
+其中系数$c_{kj}$由泰勒展开确定。具体地，对于正速度$u > 0$的情况：
+
+$$\begin{aligned}
+c_{00} &= \frac{1}{3}, \quad c_{01} = \frac{5}{6}, \quad c_{02} = -\frac{1}{6} \\
+c_{10} &= -\frac{1}{6}, \quad c_{11} = \frac{5}{6}, \quad c_{12} = \frac{1}{3} \\
+c_{20} &= \frac{1}{3}, \quad c_{21} = -\frac{7}{6}, \quad c_{22} = \frac{11}{6}
+\end{aligned}$$
 
 **非线性权重**：
 WENO的关键在于根据光滑度指标动态调整权重：
@@ -42,18 +48,24 @@ WENO的关键在于根据光滑度指标动态调整权重：
 $$\omega_k = \frac{\alpha_k}{\sum_{l=0}^{2} \alpha_l}, \quad \alpha_k = \frac{d_k}{(\epsilon + \beta_k)^2}$$
 
 其中：
-- $d_k$是理想权重（在光滑区域使格式达到五阶精度）
+- $d_k$是理想权重（在光滑区域使格式达到五阶精度）：$d_0 = \frac{1}{10}$，$d_1 = \frac{6}{10}$，$d_2 = \frac{3}{10}$
 - $\beta_k$是光滑度指标，衡量模板$S_k$上解的光滑程度
 - $\epsilon$是防止除零的小参数（通常取$10^{-6}$）
 
 光滑度指标的计算：
 $$\beta_k = \sum_{l=1}^{2} \int_{x_{i-1/2}}^{x_{i+1/2}} \Delta x^{2l-1} \left(\frac{\partial^l p_k}{\partial x^l}\right)^2 dx$$
 
-其中$p_k(x)$是模板$S_k$上的插值多项式。
+其中$p_k(x)$是模板$S_k$上的插值多项式。对于均匀网格，光滑度指标有显式表达式：
+
+$$\begin{aligned}
+\beta_0 &= \frac{13}{12}(f_{i-2} - 2f_{i-1} + f_i)^2 + \frac{1}{4}(f_{i-2} - 4f_{i-1} + 3f_i)^2 \\
+\beta_1 &= \frac{13}{12}(f_{i-1} - 2f_i + f_{i+1})^2 + \frac{1}{4}(f_{i-1} - f_{i+1})^2 \\
+\beta_2 &= \frac{13}{12}(f_i - 2f_{i+1} + f_{i+2})^2 + \frac{1}{4}(3f_i - 4f_{i+1} + f_{i+2})^2
+\end{aligned}$$
 
 ### 5.1.2 BFECC方法
 
-BFECC是一种简单而有效的误差补偿方法，通过前后输送来估计和补偿数值误差。
+BFECC是一种简单而有效的误差补偿方法，通过前后输送来估计和补偿数值误差。其基本思想是利用输送算子的对称性来检测和修正数值误差。
 
 **算法步骤**：
 
@@ -79,6 +91,24 @@ BFECC是一种简单而有效的误差补偿方法，通过前后输送来估计
 
 $$\phi^{n+1} = \phi_{exact}^{n+1} + O(\Delta x^{p+2})$$
 
+**误差估计的理论基础**：
+考虑泰勒展开，前向输送引入的误差为：
+$$\phi^* = \phi_{exact}^{n+1} + E_f + O(\Delta t^3)$$
+
+其中$E_f$是前向输送的主要误差项。后向输送得到：
+$$\phi^{**} = \phi^n - 2E_f + O(\Delta t^3)$$
+
+因此误差估计$e = \frac{1}{2}(\phi^n - \phi^{**}) = E_f + O(\Delta t^3)$准确捕获了主要误差。
+
+**MacCormack格式的关系**：
+BFECC可以看作MacCormack格式的推广。MacCormack格式的预测-校正步骤：
+$$\begin{aligned}
+\phi^{*} &= \phi^n - \frac{\Delta t}{\Delta x}(f_{i+1}^n - f_i^n) \quad \text{(预测)} \\
+\phi^{n+1} &= \frac{1}{2}[\phi^n + \phi^{*} - \frac{\Delta t}{\Delta x}(f_i^{*} - f_{i-1}^{*})] \quad \text{(校正)}
+\end{aligned}$$
+
+BFECC通过完整的前后输送提供了更准确的误差估计。
+
 ### 5.1.3 误差分析与稳定性
 
 **数值耗散分析**：
@@ -86,19 +116,46 @@ $$\phi^{n+1} = \phi_{exact}^{n+1} + O(\Delta x^{p+2})$$
 $$D(k) = \frac{|\hat{\phi}^{n+1}(k)|}{|\hat{\phi}^n(k)|}$$
 
 理想情况下$D(k) = 1$。对于不同格式：
-- 一阶迎风：$D(k) = 1 - C(1-C)(1-\cos(k\Delta x))$
-- WENO-5：在光滑区域接近谱精度
-- BFECC：显著减少低频耗散
+- 一阶迎风：$D(k) = 1 - C(1-C)(1-\cos(k\Delta x))$，其中$C = u\Delta t/\Delta x$是Courant数
+- WENO-5：在光滑区域接近谱精度，$D(k) \approx 1 - O((k\Delta x)^{10})$
+- BFECC：显著减少低频耗散，$D(k) \approx 1 - O((k\Delta x)^{2p+2})$
+
+**频谱分析**：
+考虑修正波数$k^*$，定义相速度误差：
+$$\epsilon_\phi = \frac{k^* - k}{k} = \frac{\arg(\hat{\phi}^{n+1}/\hat{\phi}^n)}{Ck\Delta x} - 1$$
+
+不同格式的相速度误差：
+- 中心差分：$\epsilon_\phi = -\frac{(k\Delta x)^2}{6} + O((k\Delta x)^4)$
+- WENO-5：$\epsilon_\phi = O((k\Delta x)^4)$（光滑区域）
+- 迎风格式：$\epsilon_\phi = -\frac{1-C}{2}k\Delta x + O((k\Delta x)^2)$
 
 **稳定性条件**：
 - 显式WENO：CFL条件 $|u|\Delta t / \Delta x \leq 1$
 - BFECC：继承基础输送算子的稳定性，但需要限制器防止新极值
+- 隐式WENO：无条件稳定，但需要求解非线性系统
+
+**von Neumann稳定性分析**：
+对于线性输送方程，增长因子$G = \hat{\phi}^{n+1}/\hat{\phi}^n$满足：
+$$|G| = |1 - C(1 - e^{-ik\Delta x})|$$
+
+稳定性要求$|G| \leq 1$，导出CFL条件。
 
 **单调性保持**：
 为保证物理量的界限（如密度非负），需要加入限制器：
 $$\phi^{n+1} = \max(\phi_{min}, \min(\phi_{max}, \phi^{n+1}))$$
 
 其中$\phi_{min}$和$\phi_{max}$是邻域内的极值。
+
+**TVD限制器**：
+总变差递减（TVD）性质保证不产生新的极值：
+$$TV(\phi^{n+1}) \leq TV(\phi^n)$$
+
+其中$TV(\phi) = \sum_i |\phi_{i+1} - \phi_i|$。常用的TVD限制器包括：
+- minmod限制器：$\psi(r) = \max(0, \min(1, r))$
+- van Leer限制器：$\psi(r) = \frac{r + |r|}{1 + |r|}$
+- superbee限制器：$\psi(r) = \max(0, \min(2r, 1), \min(r, 2))$
+
+其中$r = (\phi_i - \phi_{i-1})/(\phi_{i+1} - \phi_i)$是连续梯度比。
 
 ## 5.2 等势面方法与自由表面追踪
 
@@ -164,10 +221,38 @@ $$p_l - p_g = \sigma\kappa - 2\mu\mathbf{n} \cdot \mathbf{D} \cdot \mathbf{n}$$
 
 其中$\mathbf{D} = \frac{1}{2}(\nabla\mathbf{u} + \nabla\mathbf{u}^T)$是应变率张量。
 
+**压力边界条件的离散化**：
+在Staggered网格上，界面压力跳跃的处理需要特别注意。使用Ghost Fluid Method（GFM）：
+
+1. 识别界面单元：$\phi_i \cdot \phi_{i+1} < 0$
+2. 计算界面位置：$\theta = \frac{\phi_i}{\phi_i - \phi_{i+1}}$
+3. 修正压力梯度：
+   $$\frac{\partial p}{\partial x}\bigg|_{i+1/2} = \frac{p_{i+1} - p_i}{\Delta x} + \frac{[p]}{\Delta x}$$
+   
+其中$[p] = \sigma\kappa$是压力跳跃。
+
+**表面张力的计算**：
+使用连续表面力（CSF）模型，将表面张力转化为体积力：
+$$\mathbf{F}_{st} = \sigma\kappa\delta(\phi)\nabla\phi$$
+
+其中$\delta(\phi)$是Dirac delta函数的光滑近似：
+$$\delta_\epsilon(\phi) = \begin{cases}
+\frac{1}{2\epsilon}\left(1 + \cos\left(\frac{\pi\phi}{\epsilon}\right)\right) & |\phi| < \epsilon \\
+0 & \text{otherwise}
+\end{cases}$$
+
+通常取$\epsilon = 1.5\Delta x$。
+
 **运动学条件**（界面随流体运动）：
 $$\frac{D\phi}{Dt} = \frac{\partial\phi}{\partial t} + \mathbf{u} \cdot \nabla\phi = 0$$
 
 这正是等势面演化方程。
+
+**速度外推**：
+为了在界面附近获得合理的速度场，需要将速度从流体区域外推到空气区域：
+$$\frac{\partial \mathbf{u}}{\partial \tau} + S(\phi)\mathbf{n} \cdot \nabla\mathbf{u} = 0$$
+
+其中$\tau$是虚拟时间，通常迭代5-10步即可。
 
 ### 5.2.4 重初始化技术
 
@@ -179,11 +264,23 @@ $$\frac{\partial\phi}{\partial \tau} + S(\phi_0)(|\nabla\phi| - 1) = 0$$
 
 $$S(\phi_0) = \frac{\phi_0}{\sqrt{\phi_0^2 + |\nabla\phi_0|^2\Delta x^2}}$$
 
+**HJ-WENO离散化**：
+对于$|\nabla\phi|$的计算，使用Godunov's scheme：
+$$|\nabla\phi| = \begin{cases}
+\sqrt{\max(D^{-x}_+\phi, 0)^2 + \min(D^{+x}_+\phi, 0)^2 + \cdots} & S > 0 \\
+\sqrt{\min(D^{-x}_-\phi, 0)^2 + \max(D^{+x}_-\phi, 0)^2 + \cdots} & S < 0
+\end{cases}$$
+
+其中$D^{\pm x}$使用WENO重构获得高阶精度。
+
 **Sussmann重初始化**：
 为保持界面位置不变，采用约束形式：
 $$\frac{\partial\phi}{\partial \tau} = S(\phi_0)(1 - |\nabla\phi|) + \lambda H'(\phi_0)$$
 
 其中$\lambda$通过约束$\int_\Omega H(\phi)d\Omega = \text{const}$确定，$H$是Heaviside函数。
+
+拉格朗日乘子的计算：
+$$\lambda = -\frac{\int_\Omega S(\phi_0)(1 - |\nabla\phi|)H'(\phi_0)d\Omega}{\int_\Omega [H'(\phi_0)]^2 d\Omega}$$
 
 **快速扫描法**：
 对于稳态Eikonal方程$|\nabla\phi| = 1$，可使用快速扫描法：
@@ -192,7 +289,27 @@ $$\frac{\partial\phi}{\partial \tau} = S(\phi_0)(1 - |\nabla\phi|) + \lambda H'(
 2. 按四个（2D）或八个（3D）方向扫描网格
 3. 每个点更新：$\phi_{i,j} = \min(s_{i,j}, \phi_{i,j})$
 
-其中$s_{i,j}$由相邻点通过迎风格式计算。
+其中$s_{i,j}$由相邻点通过迎风格式计算。具体地，对于2D情况：
+
+$$s_{i,j} = \min \begin{cases}
+\phi_{i-1,j} + \Delta x \\
+\phi_{i+1,j} + \Delta x \\
+\phi_{i,j-1} + \Delta y \\
+\phi_{i,j+1} + \Delta y \\
+\text{solve}(\phi_x, \phi_y)
+\end{cases}$$
+
+其中$\text{solve}(\phi_x, \phi_y)$求解二次方程：
+$$\max(D^{-x}\phi, -D^{+x}\phi, 0)^2 + \max(D^{-y}\phi, -D^{+y}\phi, 0)^2 = 1$$
+
+**快速行进法（FMM）**：
+更高效的选择，复杂度$O(N\log N)$：
+1. 初始化：将界面点标记为"已知"，邻居标记为"窄带"
+2. 循环：从窄带中选择最小值点，更新其邻居
+3. 使用最小堆维护窄带
+
+**局部重初始化**：
+只在界面附近$|\phi| < \beta\Delta x$的窄带内重初始化，通常$\beta = 5-10$，大大减少计算量。
 
 ## 5.3 路径追踪与球面追踪
 
