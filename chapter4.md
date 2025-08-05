@@ -64,11 +64,53 @@ $$\mathbf{x}_p = \mathbf{x} - \Delta t \cdot \mathbf{u}(\mathbf{x}, t)$$
 $$\mathbf{x}_{mid} = \mathbf{x} - \frac{\Delta t}{2} \cdot \mathbf{u}(\mathbf{x}, t)$$
 $$\mathbf{x}_p = \mathbf{x} - \Delta t \cdot \mathbf{u}(\mathbf{x}_{mid}, t)$$
 
-高阶Runge-Kutta方法可进一步提高精度。由于$\mathbf{x}_p$通常不在网格点上，需要插值获得$\phi(\mathbf{x}_p, t)$。常用的插值方法包括：
+**高阶时间积分方案**
 
-- 双线性/三线性插值（2D/3D）
-- Catmull-Rom样条插值
-- Hermite插值（保持单调性）
+Runge-Kutta 4阶（RK4）方法提供更高精度：
+
+$$\mathbf{k}_1 = \mathbf{u}(\mathbf{x}, t)$$
+$$\mathbf{k}_2 = \mathbf{u}(\mathbf{x} - \frac{\Delta t}{2}\mathbf{k}_1, t + \frac{\Delta t}{2})$$
+$$\mathbf{k}_3 = \mathbf{u}(\mathbf{x} - \frac{\Delta t}{2}\mathbf{k}_2, t + \frac{\Delta t}{2})$$
+$$\mathbf{k}_4 = \mathbf{u}(\mathbf{x} - \Delta t\mathbf{k}_3, t + \Delta t)$$
+$$\mathbf{x}_p = \mathbf{x} - \frac{\Delta t}{6}(\mathbf{k}_1 + 2\mathbf{k}_2 + 2\mathbf{k}_3 + \mathbf{k}_4)$$
+
+实践中，2阶中点法通常提供良好的精度-效率平衡。
+
+**空间插值方案详解**
+
+由于$\mathbf{x}_p$通常不在网格点上，需要插值获得$\phi(\mathbf{x}_p, t)$：
+
+1. **双线性/三线性插值（2D/3D）**
+   - 计算简单，$C^0$连续
+   - 引入一阶数值耗散
+   - 2D情况：$$\phi(x,y) = (1-s)(1-t)\phi_{00} + s(1-t)\phi_{10} + (1-s)t\phi_{01} + st\phi_{11}$$
+   其中$s = (x - x_0)/\Delta x$，$t = (y - y_0)/\Delta y$
+
+2. **Catmull-Rom样条插值**
+   - $C^1$连续，减少数值耗散
+   - 需要4×4（2D）或4×4×4（3D）网格点
+   - 可能产生超调（overshoot）
+
+3. **Hermite插值（保持单调性）**
+   - 使用WENO限制器防止振荡
+   - 保持物理量的界限（如密度非负）
+   - 计算成本较高但结果稳定
+
+4. **立方插值配合通量限制器（CIP）**
+   - 同时插值函数值和导数
+   - 紧凑模板，高精度
+   - 特别适合保持锐利界面
+
+**误差分析与改进**
+
+半拉格朗日方法的截断误差包含两部分：
+
+1. **时间积分误差**：$O(\Delta t^{p+1})$，其中$p$是积分方法的阶数
+2. **空间插值误差**：$O(\Delta x^{q+1})$，其中$q$是插值的阶数
+
+总误差：$$\epsilon = C_1\Delta t^{p+1} + C_2\frac{|\mathbf{u}|\Delta t}{\Delta x}\Delta x^{q+1}$$
+
+当$|\mathbf{u}|\Delta t \sim \Delta x$（CFL数约为1）时，空间误差主导。
 
 ### 4.1.4 稳定性分析与CFL条件
 
@@ -78,18 +120,64 @@ $$\Delta t \leq \frac{\Delta x}{|\mathbf{u}|_{max}}$$
 
 这要求时间步长足够小，使得信息在一个时间步内传播不超过一个网格单元。违反CFL条件会导致数值不稳定。
 
+**Von Neumann稳定性分析**
+
+考虑一维线性对流方程$\frac{\partial u}{\partial t} + c\frac{\partial u}{\partial x} = 0$，使用Fourier模式$u = e^{ikx}$分析：
+
+1. **显式迎风格式**：
+   放大因子$G = 1 - \sigma(1 - e^{-ik\Delta x})$，其中$\sigma = c\Delta t/\Delta x$
+   稳定性要求$|G| \leq 1$，得到$0 \leq \sigma \leq 1$
+
+2. **半拉格朗日格式**：
+   放大因子$|G| \leq 1$对所有$\sigma$成立（假设适当的插值）
+   
 半拉格朗日方法的革命性优势在于**无条件稳定性**。即使$\Delta t$很大，方法仍然稳定（尽管精度会降低）。这是因为：
 
 1. **能量耗散**：插值引入的数值耗散防止了能量积累
 2. **有界性**：输送后的值总在输入值的范围内
 3. **隐式处理**：避免了显式方法的稳定性限制
 
-然而，大时间步长会带来过度的数值耗散，表现为：
-- 涡旋快速衰减
-- 细节丢失
-- 动量不守恒
+**数值耗散的定量分析**
 
-误差分析表明，数值耗散与$(\Delta t \cdot |\nabla \mathbf{u}|)^n$成正比，其中$n$取决于插值阶数。这促使研究者开发了各种改进方法，如BFECC、MacCormack等高阶输送格式。
+对于不同插值方案，有效耗散系数：
+
+1. **线性插值**：
+   $$\nu_{eff} \approx \frac{|\mathbf{u}|\Delta x}{2}\left(1 - \frac{|\mathbf{u}|\Delta t}{\Delta x}\right)\frac{|\mathbf{u}|\Delta t}{\Delta x}$$
+   
+2. **立方插值**：
+   $$\nu_{eff} \approx \frac{|\mathbf{u}|\Delta x^3}{12\Delta t}\left[\left(\frac{|\mathbf{u}|\Delta t}{\Delta x}\right)^2 - 1\right]^2$$
+
+当CFL数$\sigma = |\mathbf{u}|\Delta t/\Delta x = 1$时，立方插值的耗散最小。
+
+**实际影响与缓解策略**
+
+大时间步长($\sigma \gg 1$)会带来：
+- **涡旋衰减**：小尺度涡旋能量按$\exp(-2\pi^2\nu_{eff}t/L^2)$衰减
+- **锋面扩散**：锐利界面按$\sqrt{\nu_{eff}t}$扩散
+- **相位误差**：高频波的传播速度偏差
+
+缓解策略：
+1. **自适应时间步长**：在需要精度的区域减小$\Delta t$
+2. **高阶插值**：使用WENO、CIP等方法
+3. **反扩散校正**：BFECC、MacCormack方法
+4. **涡旋限制**：检测并增强涡旋结构
+
+**高阶输送格式预览**
+
+1. **BFECC（Back and Forth Error Compensation and Correction）**
+   - 前向-后向输送估计误差
+   - 二阶精度，减少80%数值耗散
+   - 计算成本约为标准方法的3倍
+
+2. **MacCormack方法**
+   - 预测-校正思想
+   - 保持稳定性同时提高精度
+   - 需要限制器防止新的极值
+
+3. **FLIP（Fluid Implicit Particle）混合**
+   - 结合粒子和网格优势
+   - 几乎无数值耗散
+   - 可能引入噪声，需要混合参数调节
 
 ## 4.2 Chorin式压力投影方法
 
@@ -157,7 +245,20 @@ $$\frac{\partial u_n}{\partial t} = -\frac{1}{\rho}\frac{\partial p}{\partial n}
 由于$u_n$在边界固定，$\frac{\partial u_n}{\partial t} = 0$，得到Neumann条件：
 $$\frac{\partial p}{\partial n} = \rho \mathbf{n} \cdot \left[(\mathbf{u} \cdot \nabla)\mathbf{u} - \nu\nabla^2\mathbf{u} - \mathbf{f}\right]$$
 
-简化处理中常用：$\frac{\partial p}{\partial n} = 0$
+**实际实现细节**：
+
+简化处理：$\frac{\partial p}{\partial n} = 0$（对大多数应用足够精确）
+
+精确处理：需要计算边界上的对流和粘性项：
+```
+// 计算边界法向梯度
+∂p/∂n = ρ * (u·∇u·n - ν∇²u·n - f·n)
+```
+
+**离散化实现**：
+- 使用镜像点（ghost cell）方法
+- 一阶精度：$p_{ghost} = p_{interior}$
+- 二阶精度：$p_{ghost} = p_{interior} + \Delta x \cdot \frac{\partial p}{\partial n}$
 
 **2. 自由表面边界**
 
@@ -165,12 +266,54 @@ $$\frac{\partial p}{\partial n} = \rho \mathbf{n} \cdot \left[(\mathbf{u} \cdot 
 
 速度外推：$\frac{\partial \mathbf{u}}{\partial n} = 0$
 
+**表面张力处理**：
+考虑表面张力时，压力跳跃：
+$$p_{liquid} - p_{gas} = \sigma \kappa$$
+其中$\sigma$是表面张力系数，$\kappa$是表面曲率
+
 **3. 周期边界**
 
 $$\mathbf{u}(x_{min}) = \mathbf{u}(x_{max})$$
 $$p(x_{min}) = p(x_{max}) + \Delta p$$
 
 其中$\Delta p$可能非零（如管道流动）。
+
+**实现要点**：
+- 修改矩阵结构以包含周期连接
+- 使用循环索引：`i_wrap = (i + N) % N`
+- 对于压力驱动流，在动量方程中添加$-\nabla p_{drive}$
+
+**4. 入口/出口边界**
+
+**入口（Dirichlet速度）**：
+- 指定速度剖面：$\mathbf{u} = \mathbf{u}_{inlet}(y,z,t)$
+- 压力使用Neumann条件：$\frac{\partial p}{\partial n} = 0$
+
+**出口（对流出口）**：
+- 对流条件：$\frac{\partial \mathbf{u}}{\partial t} + U_{conv}\frac{\partial \mathbf{u}}{\partial n} = 0$
+- 其中$U_{conv}$是对流速度（常取平均流速）
+- 压力：$p = p_{ref}$或$\frac{\partial p}{\partial n} = 0$
+
+**5. 浸入边界（Immersed Boundary）**
+
+对于复杂几何，使用浸入边界方法：
+- 在笛卡尔网格上定义不规则边界
+- 使用插值或体力方法施加边界条件
+- 适合移动边界问题
+
+**数值稳定性考虑**：
+
+1. **边界条件的相容性**：
+   确保速度和压力边界条件不矛盾
+   例如：不能同时指定速度和压力的Dirichlet条件
+
+2. **角点处理**：
+   二维角点、三维棱边需要特殊处理
+   常用平均或优先级方法
+
+3. **时变边界**：
+   移动边界需要满足几何守恒律（GCL）
+   $\frac{d}{dt}\int_V dV = \int_S \mathbf{u}_{grid} \cdot \mathbf{n} dS$
 
 ### 4.2.4 压力泊松方程
 
@@ -182,25 +325,91 @@ $$\mathbf{A}\mathbf{p} = \mathbf{b}$$
 - $\mathbf{A}$是离散拉普拉斯算子
 - $\mathbf{b} = \frac{\rho}{\Delta t}\nabla \cdot \mathbf{u}^*$
 
-**离散拉普拉斯算子**（2D情况）：
+**离散拉普拉斯算子详解**
 
-$$(\nabla^2 p)_{i,j} = \frac{p_{i+1,j} - 2p_{i,j} + p_{i-1,j}}{\Delta x^2} + \frac{p_{i,j+1} - 2p_{i,j} + p_{i,j-1}}{\Delta y^2}$$
+1. **2D均匀网格**：
+   $$(\nabla^2 p)_{i,j} = \frac{p_{i+1,j} - 2p_{i,j} + p_{i-1,j}}{\Delta x^2} + \frac{p_{i,j+1} - 2p_{i,j} + p_{i,j-1}}{\Delta y^2}$$
+   
+   当$\Delta x = \Delta y = h$时，简化为：
+   $$(\nabla^2 p)_{i,j} = \frac{1}{h^2}(p_{i+1,j} + p_{i-1,j} + p_{i,j+1} + p_{i,j-1} - 4p_{i,j})$$
 
-对于均匀网格，系数矩阵具有特殊结构：
-- 对角占优
-- 对称正定（适当边界条件下）
-- 带宽固定
+2. **3D情况**：
+   $$(\nabla^2 p)_{i,j,k} = \frac{1}{h^2}(p_{i+1,j,k} + p_{i-1,j,k} + p_{i,j+1,k} + p_{i,j-1,k} + p_{i,j,k+1} + p_{i,j,k-1} - 6p_{i,j,k})$$
 
-**兼容性条件**
+3. **非均匀网格**：
+   使用有限体积方法：
+   $$(\nabla^2 p)_{i,j} = \frac{2}{\Delta x_i(\Delta x_i + \Delta x_{i-1})}p_{i+1,j} + \frac{2}{\Delta x_{i-1}(\Delta x_i + \Delta x_{i-1})}p_{i-1,j} + \ldots$$
+
+**矩阵结构分析**
+
+对于$N \times N$网格，系数矩阵$\mathbf{A}$的结构：
+
+```
+[ 4 -1  0 ... -1  0  0 ...]
+[-1  4 -1 ...  0 -1  0 ...]
+[ 0 -1  4 ...  0  0 -1 ...]
+[... ... ... ... ... ... ...]
+[-1  0  0 ...  4 -1  0 ...]
+```
+
+特殊性质：
+- **对角占优**：$|a_{ii}| \geq \sum_{j \neq i} |a_{ij}|$
+- **对称正定**：对于Dirichlet或混合边界条件
+- **条件数**：$\kappa \sim O(h^{-2})$，随网格加密恶化
+- **非零元素**：2D为5个，3D为7个
+
+**兼容性条件与处理**
 
 对于纯Neumann边界，泊松方程的解存在当且仅当：
 
 $$\int_\Omega \nabla \cdot \mathbf{u}^* dV = \int_{\partial\Omega} \mathbf{u}^* \cdot \mathbf{n} dS = 0$$
 
-这要求离散速度场满足全局质量守恒。实践中，可能需要：
-1. 修正$\mathbf{u}^*$使其满足兼容性
-2. 固定一点压力值（去除常数自由度）
-3. 使用投影到零均值空间的求解器
+这要求离散速度场满足全局质量守恒。
+
+**实际处理方法**：
+
+1. **全局质量修正**：
+   $$\mathbf{u}^*_{corrected} = \mathbf{u}^* - \frac{1}{|\Omega|}\int_\Omega \nabla \cdot \mathbf{u}^* dV$$
+   均匀分布误差，保持局部结构
+
+2. **固定参考点**：
+   设$p_{0,0} = 0$，移除常数自由度
+   修改矩阵第一行：$a_{00} = 1, a_{0j} = 0$
+
+3. **投影方法**：
+   求解$\mathbf{A}\mathbf{p} = \mathbf{b} - \frac{\mathbf{1}\mathbf{1}^T\mathbf{b}}{N}$
+   其中$\mathbf{1}$是全一向量，$N$是未知数个数
+
+4. **自适应兼容性保证**：
+   使用保守型离散格式，机器精度内自动满足
+
+**效率优化策略**
+
+1. **预计算模板**：
+   对于固定网格，预计算并存储系数
+   ```
+   stencil[0] = 1.0 / (dx * dx)
+   stencil[1] = 1.0 / (dy * dy)
+   stencil[2] = -2.0 * (stencil[0] + stencil[1])
+   ```
+
+2. **边界模板缓存**：
+   为不同边界类型预计算修正模板
+
+3. **向量化计算**：
+   使用SIMD指令同时处理4/8个网格点
+
+**数值精度考虑**
+
+1. **舍入误差累积**：
+   使用Kahan求和算法计算$\nabla \cdot \mathbf{u}^*$
+
+2. **迭代终止条件**：
+   相对残差$\|\mathbf{r}\|_2 / \|\mathbf{b}\|_2 < \varepsilon$
+   典型值：$\varepsilon = 10^{-6}$到$10^{-8}$
+
+3. **压力单位化**：
+   使用$\tilde{p} = p\Delta t/\rho$避免数值问题
 
 ## 4.3 Staggered网格与零空间分析
 
