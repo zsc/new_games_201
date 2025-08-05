@@ -83,12 +83,27 @@ $$\mathbf{P}_{grid} = \sum_i m_i \mathbf{v}_i = \sum_p m_p \mathbf{v}_p \sum_i W
 
 这里利用了插值权重的归一性：$\sum_i W_{ip} = 1$。
 
+守恒性的严格证明需要考虑离散化误差。定义动量传输算子 $\mathcal{T}$：
+$$\mathcal{T}: \{m_p, \mathbf{v}_p, \mathbf{x}_p\} \rightarrow \{m_i, \mathbf{v}_i\}$$
+
+算子的线性性保证：
+$$\mathcal{T}(\alpha \mathbf{v}_1 + \beta \mathbf{v}_2) = \alpha \mathcal{T}(\mathbf{v}_1) + \beta \mathcal{T}(\mathbf{v}_2)$$
+
 **2. 对称性要求**
 
 核函数必须满足：
 - 归一性：$\int W(\mathbf{x}) d\mathbf{x} = 1$
 - 对称性：$W(\mathbf{x}) = W(-\mathbf{x})$
 - 紧支性：$W(\mathbf{x}) = 0$ 当 $|\mathbf{x}| > r_{support}$
+- 正定性：$W(\mathbf{x}) \geq 0$
+- 光滑性：$W \in C^k$，其中 $k \geq 1$
+
+这些性质的物理意义：
+- 归一性确保质量守恒
+- 对称性确保无偏传输
+- 紧支性限制计算复杂度
+- 正定性避免负质量
+- 光滑性保证数值稳定性
 
 **3. 数值积分的一致性**
 
@@ -96,6 +111,36 @@ P2G和G2P必须使用相同的积分格式：
 $$\int f(\mathbf{x}) d\mathbf{x} \approx \sum_p V_p f_p = \sum_i h^3 f_i$$
 
 其中 $V_p$ 是粒子体积，$h$ 是网格间距。
+
+积分一致性的误差分析：
+$$\epsilon_{quad} = \left|\int f(\mathbf{x})W(\mathbf{x}-\mathbf{x}_p)d\mathbf{x} - \sum_i f_i W_{ip} h^3\right| = O(h^{p+1})$$
+
+其中 $p$ 是插值多项式的阶数。
+
+**4. 角动量守恒的挑战**
+
+标准的P2G/G2P传输不能精确保持角动量：
+$$\mathbf{L} = \sum_p \mathbf{x}_p \times m_p \mathbf{v}_p$$
+
+角动量误差来源于：
+- 位置和速度的非同步更新
+- 插值核的非局部性
+- 网格离散化的各向异性
+
+APIC通过存储局部角速度部分解决这个问题：
+$$\mathbf{C}_p = \nabla \mathbf{v}|_{\mathbf{x}_p}$$
+
+**5. 守恒量的数值监测**
+
+实际实现中，需要监测守恒量的漂移：
+$$\Delta M = \frac{|M(t) - M(0)|}{M(0)}$$
+$$\Delta \mathbf{P} = \frac{|\mathbf{P}(t) - \mathbf{P}(0)|}{|\mathbf{P}(0)| + \epsilon}$$
+$$\Delta E = \frac{|E(t) - E(0)|}{E(0)}$$
+
+典型的容忍阈值：
+- 质量守恒：$\Delta M < 10^{-12}$
+- 动量守恒：$\Delta \mathbf{P} < 10^{-10}$
+- 能量变化：$\Delta E < 10^{-6}$（允许物理耗散）
 
 ## 6.2 PIC、FLIP与APIC方法对比
 
@@ -187,6 +232,23 @@ $$\mathbf{C}_p = \frac{4}{h^2} \sum_i \mathbf{v}_i (\mathbf{x}_i - \mathbf{x}_p)
 - FLIP：$T_{FLIP} = I$，保留所有频率
 - APIC：$T_{APIC}$ 适度滤波，平衡稳定性和细节保持
 
+详细的频谱分析表明，对于波数 $k$：
+
+**PIC传输函数：**
+$$T_{PIC}(k) = \left[\frac{\sin(kh/2)}{kh/2}\right]^4$$
+
+在Nyquist频率 $k = \pi/h$ 处：$T_{PIC}(\pi/h) \approx 0.04$
+
+**FLIP传输函数：**
+$$T_{FLIP}(k) = 1$$
+
+完全保留所有频率成分，但可能放大数值噪声。
+
+**APIC传输函数：**
+$$T_{APIC}(k) = T_{PIC}(k) \cdot \left[1 + \alpha(kh)^2\right]$$
+
+其中 $\alpha \approx 1/12$ 来自仿射项的贡献。
+
 **2. 误差分析**
 
 Taylor展开分析显示：
@@ -194,27 +256,75 @@ Taylor展开分析显示：
 - FLIP：$O(\Delta t)$ 时间积分误差累积
 - APIC：$O(h^3)$ 空间误差（使用线性基函数时）
 
+更精确的误差估计：
+
+**PIC误差：**
+$$\epsilon_{PIC} = C_1 h^2 |\nabla^2 \mathbf{u}| + C_2 \Delta t^2 |\partial_t^2 \mathbf{u}|$$
+
+**FLIP误差：**
+$$\epsilon_{FLIP} = C_3 \Delta t |\nabla \cdot \mathbf{u}| + C_4 \sqrt{N_p} \sigma_v$$
+
+其中 $\sigma_v$ 是速度场的标准差。
+
+**APIC误差：**
+$$\epsilon_{APIC} = C_5 h^3 |\nabla^3 \mathbf{u}| + C_6 h \Delta t |\nabla \partial_t \mathbf{u}|$$
+
 **3. 守恒性质对比**
 
-| 方法 | 质量守恒 | 动量守恒 | 角动量守恒 | 能量行为 |
-|------|----------|----------|------------|----------|
-| PIC  | ✓        | ✓        | ✗          | 快速耗散 |
-| FLIP | ✓        | ✓        | ✗          | 可能增长 |
-| APIC | ✓        | ✓        | 近似       | 稳定     |
+| 方法 | 质量守恒 | 动量守恒 | 角动量守恒 | 能量行为 | 涡度保持 |
+|------|----------|----------|------------|----------|----------|
+| PIC  | ✓        | ✓        | ✗          | 快速耗散 | 差       |
+| FLIP | ✓        | ✓        | ✗          | 可能增长 | 好       |
+| APIC | ✓        | ✓        | 近似       | 稳定     | 良好     |
+
+守恒误差的定量分析：
+- 质量误差：所有方法 < $10^{-14}$（机器精度）
+- 动量误差：PIC/FLIP < $10^{-12}$，APIC < $10^{-10}$
+- 角动量误差：PIC/FLIP ~ $O(h)$，APIC ~ $O(h^2)$
 
 **4. 计算复杂度**
 
 每个粒子每步的操作数（3D情况）：
-- PIC：~27次网格访问
-- FLIP：~54次网格访问（需要存储旧速度）
-- APIC：~81次网格访问（额外的梯度计算）
+- PIC：~27次网格访问 + 27次乘加操作
+- FLIP：~54次网格访问（需要存储旧速度）+ 54次乘加操作
+- APIC：~81次网格访问（额外的梯度计算）+ 162次乘加操作
+
+带宽需求分析（GB/s）：
+$$BW = N_p \cdot f_{update} \cdot (n_{read} + n_{write}) \cdot sizeof(float)$$
+
+典型参数下（$10^7$粒子，60Hz）：
+- PIC：~10 GB/s
+- FLIP：~20 GB/s
+- APIC：~30 GB/s
 
 **5. 内存需求**
 
 每个粒子需要存储：
-- PIC：位置 + 速度 = 6个浮点数
-- FLIP：位置 + 速度 = 6个浮点数
-- APIC：位置 + 速度 + 仿射矩阵 = 15个浮点数（3D）
+- PIC：位置(3) + 速度(3) = 6个浮点数 = 24字节
+- FLIP：位置(3) + 速度(3) = 6个浮点数 = 24字节
+- APIC：位置(3) + 速度(3) + 仿射矩阵(9) = 15个浮点数 = 60字节
+
+网格存储需求：
+- 速度场：$n_x \times n_y \times n_z \times 3 \times 4$ 字节
+- 质量场：$n_x \times n_y \times n_z \times 4$ 字节
+- 压力场：$n_x \times n_y \times n_z \times 4$ 字节
+
+**6. 数值稳定性区域**
+
+Von Neumann稳定性分析给出：
+
+**PIC稳定条件：**
+无条件稳定（隐式阻尼）
+
+**FLIP稳定条件：**
+$$\Delta t < \frac{2}{\omega_{max}}$$
+
+其中 $\omega_{max}$ 是系统最大特征频率。
+
+**APIC稳定条件：**
+$$\Delta t < C \cdot \min\left(\frac{h}{|\mathbf{v}|_{max}}, \sqrt{\frac{h}{|\mathbf{a}|_{max}}}\right)$$
+
+其中 $C \approx 0.6$ 是安全系数。
 
 ## 6.3 流体模拟中的混合方法应用
 
