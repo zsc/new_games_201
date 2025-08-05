@@ -305,6 +305,385 @@ $$\Psi_{fiber}(I_4) = \begin{cases}
 
 这确保纤维只在拉伸时承载。
 
+**材料坐标系变换**
+
+在MPM中处理各向异性材料时，需要在全局坐标系和材料坐标系之间进行变换。设 $\mathbf{Q}$ 为旋转矩阵，将材料坐标系映射到全局坐标系，则：
+
+1. **应力变换**：
+   $$\boldsymbol{\sigma}_{global} = \mathbf{Q} \boldsymbol{\sigma}_{material} \mathbf{Q}^T$$
+
+2. **弹性张量变换**：
+   $$C_{ijkl}^{global} = Q_{im}Q_{jn}Q_{kp}Q_{lq}C_{mnpq}^{material}$$
+
+**损伤演化的各向异性**
+
+各向异性材料的损伤演化也表现出方向性。可以引入损伤张量 $\mathbf{D}$：
+$$\boldsymbol{\sigma}_{effective} = (\mathbf{I} - \mathbf{D}) : \boldsymbol{\sigma}$$
+
+损伤演化方程：
+$$\dot{\mathbf{D}} = \frac{1}{\eta} \langle f(\boldsymbol{\sigma}, \mathbf{D}) \rangle \frac{\partial g}{\partial \boldsymbol{\sigma}}$$
+
+其中 $\eta$ 是损伤粘度参数，$\langle \cdot \rangle$ 是Macaulay括号。
+
+## 7.3 MLS-MPM算法详解
+
+移动最小二乘物质点法（Moving Least Squares MPM，MLS-MPM）是Hu等人于2018年提出的改进算法，通过在粒子-网格传输中引入局部仿射速度场，显著提高了动量和角动量守恒性，同时简化了实现。
+
+### 7.3.1 APIC的回顾与局限
+
+在介绍MLS-MPM之前，我们先回顾APIC（Affine Particle-in-Cell）方法。APIC通过在每个粒子上存储仿射速度场来改善角动量守恒：
+
+$$\mathbf{v}_p(\mathbf{x}) = \mathbf{v}_p + \mathbf{C}_p(\mathbf{x} - \mathbf{x}_p)$$
+
+其中 $\mathbf{C}_p$ 是速度梯度矩阵。
+
+APIC的P2G传输：
+$$m_i\mathbf{v}_i = \sum_p m_p[\mathbf{v}_p + \mathbf{C}_p(\mathbf{x}_i - \mathbf{x}_p)]N_i(\mathbf{x}_p)$$
+
+APIC的G2P传输：
+$$\mathbf{v}_p = \sum_i \mathbf{v}_i N_i(\mathbf{x}_p)$$
+$$\mathbf{C}_p = \sum_i \mathbf{v}_i \otimes \nabla N_i(\mathbf{x}_p)$$
+
+虽然APIC改善了角动量守恒，但仍存在一些局限：
+1. 需要额外存储 $\mathbf{C}_p$ 矩阵
+2. 在某些情况下仍有数值耗散
+3. 实现相对复杂
+
+### 7.3.2 MLS-MPM的核心思想
+
+MLS-MPM的关键创新是将APIC的仿射速度场推广到更一般的框架，并通过移动最小二乘（MLS）插值来构建局部速度场。
+
+**移动最小二乘插值**
+
+给定散布数据点 $\{(\mathbf{x}_j, f_j)\}$，MLS插值在点 $\mathbf{x}$ 处构建局部多项式近似：
+
+$$f(\mathbf{x}) \approx \mathbf{p}^T(\mathbf{x})\mathbf{a}(\mathbf{x})$$
+
+其中 $\mathbf{p}(\mathbf{x})$ 是基函数向量（如 $[1, x, y, xy]^T$），$\mathbf{a}(\mathbf{x})$ 是系数向量，通过最小化加权误差获得：
+
+$$\mathbf{a}(\mathbf{x}) = \arg\min_{\mathbf{a}} \sum_j w_j(\mathbf{x})[f_j - \mathbf{p}^T(\mathbf{x}_j)\mathbf{a}]^2$$
+
+其中 $w_j(\mathbf{x})$ 是权重函数。
+
+**MLS-MPM中的速度重构**
+
+在MLS-MPM中，我们在每个粒子位置构建局部仿射速度场：
+
+$$\mathbf{v}(\mathbf{x}) = \mathbf{v}_p + \mathbf{C}_p(\mathbf{x} - \mathbf{x}_p)$$
+
+系数通过MLS拟合确定：
+$$[\mathbf{v}_p, \mathbf{C}_p] = \arg\min \sum_i m_i N_i(\mathbf{x}_p)||\mathbf{v}_i - \mathbf{v}_p - \mathbf{C}_p(\mathbf{x}_i - \mathbf{x}_p)||^2$$
+
+### 7.3.3 MLS-MPM的数学推导
+
+**动量守恒的保证**
+
+MLS-MPM通过特殊的传输算法保证动量守恒。定义矩阵：
+
+$$\mathbf{D}_p = \sum_i N_i(\mathbf{x}_p)(\mathbf{x}_i - \mathbf{x}_p) \otimes (\mathbf{x}_i - \mathbf{x}_p)$$
+
+这是局部惯性张量的离散近似。
+
+**修正的P2G传输**
+
+MLS-MPM的P2G传输包含动量和应力贡献：
+
+1. **动量传输**：
+   $$m_i\mathbf{v}_i = \sum_p m_p[\mathbf{v}_p + \mathbf{C}_p(\mathbf{x}_i - \mathbf{x}_p)]N_i(\mathbf{x}_p)$$
+
+2. **应力传输**：
+   $$\mathbf{f}_i = -\sum_p V_p[\boldsymbol{\sigma}_p - m_p\mathbf{C}_p\mathbf{D}_p^{-1}]\nabla N_i(\mathbf{x}_p)$$
+
+注意应力项中的修正项 $m_p\mathbf{C}_p\mathbf{D}_p^{-1}$，这是MLS-MPM的关键创新。
+
+**简化的G2P传输**
+
+MLS-MPM的一个优势是G2P传输可以大幅简化：
+
+$$\mathbf{v}_p = \sum_i \mathbf{v}_i N_i(\mathbf{x}_p)$$
+$$\mathbf{C}_p = 4\sum_i \mathbf{v}_i \otimes (\mathbf{x}_i - \mathbf{x}_p)N_i(\mathbf{x}_p) / h^2$$
+
+其中 $h$ 是网格间距，系数4来自于二维情况下的归一化。
+
+### 7.3.4 算法实现细节
+
+**完整的MLS-MPM算法流程**
+
+```
+1. 初始化粒子属性：位置 x_p, 速度 v_p, 变形梯度 F_p, 体积 V_p
+2. 对每个时间步：
+   a. P2G: 将粒子数据传输到网格
+      - 计算网格质量: m_i = Σ_p m_p N_i(x_p)
+      - 计算网格动量: (mv)_i = Σ_p m_p[v_p + C_p(x_i - x_p)]N_i(x_p)
+      - 计算内力: f_i^int = -Σ_p V_p[σ_p - m_p C_p D_p^{-1}]∇N_i(x_p)
+   
+   b. 网格更新
+      - 速度更新: v_i = (mv)_i / m_i
+      - 施加外力: f_i = f_i^int + f_i^ext
+      - 加速度: a_i = f_i / m_i
+      - 更新速度: v_i^{n+1} = v_i + Δt a_i
+      - 施加边界条件
+   
+   c. G2P: 将网格数据传输回粒子
+      - 更新速度: v_p = Σ_i v_i^{n+1} N_i(x_p)
+      - 更新C矩阵: C_p = 4Σ_i v_i^{n+1} ⊗ (x_i - x_p)N_i(x_p) / h²
+      - 更新位置: x_p^{n+1} = x_p + Δt v_p
+      - 更新变形梯度: F_p^{n+1} = (I + Δt C_p)F_p
+   
+   d. 本构模型更新
+      - 根据F_p计算应力σ_p
+      - 更新塑性变量等内部状态
+```
+
+**数值稳定性考虑**
+
+1. **CFL条件**：
+   $$\Delta t \leq \frac{h}{c + ||\mathbf{v}||_{max}}$$
+   其中 $c = \sqrt{K/\rho}$ 是声速，$K$ 是体积模量。
+
+2. **变形梯度限制**：
+   对于大变形问题，需要限制变形梯度的条件数：
+   $$\mathbf{F} = \mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^T$$
+   $$\sigma_i = \max(\min(\sigma_i, \sigma_{max}), \sigma_{min})$$
+
+3. **粒子分布质量**：
+   监控每个网格单元的粒子数，必要时进行粒子重采样。
+
+**边界条件处理**
+
+MLS-MPM中的边界条件通常在网格上施加：
+
+1. **固定边界**：
+   $$\mathbf{v}_i = \mathbf{0} \quad \text{for } \mathbf{x}_i \in \Gamma_D$$
+
+2. **滑移边界**：
+   $$\mathbf{v}_i \cdot \mathbf{n} = 0, \quad (\boldsymbol{\sigma} \mathbf{n}) \times \mathbf{n} = \mathbf{0}$$
+
+3. **摩擦边界**：
+   使用库仑摩擦模型，详见第6章。
+
+### 7.3.5 MLS-MPM的优势与扩展
+
+**相比传统MPM的优势**
+
+1. **更好的守恒性**：严格的动量守恒，改善的角动量守恒
+2. **更低的数值耗散**：通过局部仿射重构减少信息损失
+3. **更简单的实现**：统一的传输公式，无需特殊处理
+4. **更好的稳定性**：对粒子分布不均匀性更鲁棒
+
+**算法扩展**
+
+1. **高阶MLS-MPM**：
+   使用二次或更高阶多项式基函数：
+   $$\mathbf{v}(\mathbf{x}) = \mathbf{v}_p + \mathbf{C}_p(\mathbf{x} - \mathbf{x}_p) + \mathbf{H}_p : [(\mathbf{x} - \mathbf{x}_p) \otimes (\mathbf{x} - \mathbf{x}_p)]$$
+
+2. **自适应MLS-MPM**：
+   根据变形程度动态调整基函数阶数和支撑域大小。
+
+3. **隐式MLS-MPM**：
+   将MLS框架扩展到隐式时间积分，提高大时间步长下的稳定性。
+
+## 7.4 数值断裂与连续介质伤害力学
+
+材料的断裂和损伤是物理模拟中的重要现象，特别是在计算机图形学、工程仿真和材料科学中。本节探讨如何在MPM框架下实现材料的断裂和损伤演化。
+
+### 7.4.1 断裂力学基础
+
+**应力集中与断裂准则**
+
+裂纹尖端存在应力奇异性，应力强度因子（Stress Intensity Factor）描述了这种奇异性的强度：
+
+$$K_I = \lim_{r \to 0} \sqrt{2\pi r} \sigma_{yy}(r, \theta=0)$$
+
+其中 $K_I$ 是I型（张开型）裂纹的应力强度因子。
+
+**能量释放率**
+
+Griffith能量平衡理论认为，裂纹扩展的驱动力是弹性能释放率 $G$：
+
+$$G = -\frac{\partial \Pi}{\partial a}$$
+
+其中 $\Pi$ 是系统总势能，$a$ 是裂纹长度。
+
+裂纹扩展条件：
+$$G \geq G_c$$
+
+其中 $G_c$ 是材料的断裂韧性。
+
+**J积分**
+
+Rice提出的J积分是路径无关的，适用于弹塑性材料：
+
+$$J = \int_{\Gamma} \left(W n_x - \mathbf{t} \cdot \frac{\partial \mathbf{u}}{\partial x}\right) ds$$
+
+其中 $W$ 是应变能密度，$\Gamma$ 是围绕裂纹尖端的任意路径。
+
+### 7.4.2 MPM中的数值断裂
+
+在MPM中实现断裂面临独特的挑战和机遇。由于材料点的拉格朗日特性，断裂可以通过粒子分离自然表示。
+
+**基于应力的断裂准则**
+
+最简单的断裂准则是最大主应力准则：
+
+1. 计算应力张量的特征值：
+   $$\boldsymbol{\sigma} \mathbf{v}_i = \lambda_i \mathbf{v}_i$$
+
+2. 检查最大主应力：
+   $$\sigma_1 > \sigma_{crit}$$
+
+3. 如果满足断裂条件，在主应力方向引入损伤。
+
+**基于应变的断裂准则**
+
+对于韧性材料，基于应变的准则更合适：
+
+$$\epsilon_{eq} = \sqrt{\frac{2}{3}\boldsymbol{\epsilon}^p : \boldsymbol{\epsilon}^p} > \epsilon_{crit}$$
+
+其中 $\boldsymbol{\epsilon}^p$ 是塑性应变张量。
+
+**断裂面的表示**
+
+在MPM中，断裂可以通过以下方式表示：
+
+1. **粒子分离法**：
+   - 检测满足断裂准则的粒子
+   - 在断裂面两侧创建新的粒子
+   - 调整粒子质量和体积以保证守恒
+
+2. **损伤场方法**：
+   - 引入连续的损伤变量 $d \in [0,1]$
+   - 修正应力：$\boldsymbol{\sigma}_{eff} = (1-d)\boldsymbol{\sigma}$
+   - 损伤演化遵循特定的法则
+
+### 7.4.3 连续介质伤害力学（CDM）
+
+连续介质伤害力学提供了描述材料逐渐劣化的框架，特别适合MPM实现。
+
+**各向同性损伤模型**
+
+最简单的损伤模型使用标量损伤变量 $d$：
+
+$$\boldsymbol{\sigma} = (1-d)\mathbb{C}:\boldsymbol{\epsilon}^e$$
+
+损伤演化方程：
+$$\dot{d} = \frac{1}{\eta}\langle f(Y) - Y_0 \rangle$$
+
+其中 $Y$ 是损伤驱动力（如应变能释放率），$Y_0$ 是损伤阈值，$\eta$ 是粘性参数。
+
+**损伤驱动力的计算**
+
+常用的损伤驱动力包括：
+
+1. **应变能密度**：
+   $$Y = \frac{1}{2}\boldsymbol{\epsilon}:\mathbb{C}:\boldsymbol{\epsilon}$$
+
+2. **等效应变**：
+   $$Y = \sqrt{\boldsymbol{\epsilon}:\boldsymbol{\epsilon}}$$
+
+3. **修正的von Mises应力**：
+   $$Y = \frac{\sigma_{eq}^2}{2E(1-d)^2}$$
+
+**各向异性损伤模型**
+
+对于复杂材料，需要使用张量损伤变量 $\mathbf{D}$：
+
+$$\boldsymbol{\sigma} = (\mathbf{I} - \mathbf{D}):\mathbb{C}:(\mathbf{I} - \mathbf{D}):\boldsymbol{\epsilon}$$
+
+损伤张量的演化：
+$$\dot{\mathbf{D}} = \frac{1}{\eta}\langle f(\mathbf{Y}) \rangle \frac{\partial g}{\partial \mathbf{Y}}$$
+
+### 7.4.4 MPM中的CDM实现
+
+**算法框架**
+
+在MPM中实现CDM的基本步骤：
+
+```
+1. 在每个材料点存储损伤变量 d_p（或损伤张量 D_p）
+2. 在本构更新中：
+   a. 计算试应力（假设无损伤）
+   b. 计算损伤驱动力 Y
+   c. 更新损伤变量：
+      d^{n+1} = d^n + Δt * damage_evolution(Y, d^n)
+   d. 应用损伤修正：
+      σ_p = (1 - d^{n+1}) * σ_trial
+3. 处理完全损伤的粒子（d ≈ 1）
+```
+
+**损伤局部化与正则化**
+
+损伤演化容易导致应变局部化，产生网格依赖性。常用的正则化方法：
+
+1. **非局部损伤模型**：
+   $$\bar{Y}_p = \frac{\sum_q w_{pq} Y_q V_q}{\sum_q w_{pq} V_q}$$
+   
+   其中 $w_{pq}$ 是基于距离的权重函数。
+
+2. **梯度增强模型**：
+   引入损伤梯度项：
+   $$\Psi = \Psi_0(d) + \frac{1}{2}c|\nabla d|^2$$
+
+3. **粘性正则化**：
+   $$\dot{d} = \frac{1}{\tau}(d_{eq} - d)$$
+   
+   其中 $\tau$ 是特征时间，$d_{eq}$ 是平衡损伤值。
+
+**裂纹路径追踪**
+
+在MPM中追踪裂纹路径的方法：
+
+1. **相场方法**：
+   引入相场变量 $\phi$ 表示裂纹：
+   $$\Gamma_l = \int_{\Omega} \gamma(\phi, \nabla\phi) d\Omega$$
+   
+   其中 $\gamma(\phi, \nabla\phi) = \frac{1}{2l}\phi^2 + \frac{l}{2}|\nabla\phi|^2$。
+
+2. **等值面方法**：
+   使用等势集函数 $\psi$ 表示裂纹面：
+   $$\Gamma = \{\mathbf{x} : \psi(\mathbf{x}) = 0\}$$
+
+### 7.4.5 高级断裂模型
+
+**内聚力模型（Cohesive Zone Model）**
+
+内聚力模型在裂纹面上引入牵引力-位移关系：
+
+$$\mathbf{t} = \mathbf{T}(\Delta)$$
+
+其中 $\Delta$ 是裂纹面的位移跳跃。
+
+典型的内聚力法则：
+1. **线性软化**：
+   $$t_n = \begin{cases}
+   k\delta_n & \text{if } \delta_n < \delta_0 \\
+   k\delta_0\frac{\delta_f - \delta_n}{\delta_f - \delta_0} & \text{if } \delta_0 \leq \delta_n < \delta_f \\
+   0 & \text{if } \delta_n \geq \delta_f
+   \end{cases}$$
+
+2. **指数软化**：
+   $$t_n = k\delta_n \exp\left(-\frac{\delta_n}{\delta_c}\right)$$
+
+**动态断裂**
+
+动态断裂涉及惯性效应和波传播：
+
+1. **裂纹扩展速度限制**：
+   $$v_{crack} \leq c_R$$
+   其中 $c_R$ 是Rayleigh波速。
+
+2. **动态应力强度因子**：
+   $$K_I^{dyn} = k(v) K_I^{static}$$
+   其中 $k(v)$ 是速度相关的修正因子。
+
+**断裂的多尺度建模**
+
+1. **原子-连续耦合**：
+   在裂纹尖端使用原子模拟，远场使用连续介质。
+
+2. **自适应细化**：
+   在高应力梯度区域增加粒子密度。
+
 ## 本章小结
 
 ## 练习题
