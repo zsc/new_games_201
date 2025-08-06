@@ -14,14 +14,14 @@
                 inlineMath: [['$', '$']],
                 displayMath: [['$$', '$$']],
                 processEscapes: false,
-                packages: {'[+]': ['noerrors']}
+                packages: {'[+]': ['noerrors', 'ams']}
             },
             options: {
                 ignoreHtmlClass: 'tex2jax_ignore',
                 processHtmlClass: 'tex2jax_process'
             },
             loader: {
-                load: ['[tex]/noerrors']
+                load: ['[tex]/noerrors', '[tex]/ams']
             }
         };
     </script>
@@ -509,7 +509,7 @@ $$\mathbf{w} = \mathbf{u} + \mathbf{G}p$$
 <li>$\mathbf{D}\mathbf{u} = 0$（无散度）</li>
 <li>$\mathbf{D}\mathbf{G} = \mathbf{L}$（离散拉普拉斯）</li>
 </ul>
-<p>分解的唯一性（模掉压力常数）由$\text{Ker}(\mathbf{L}) \cap \text{Ker}(\mathbf{G}^T) = {0}$保证。</p>
+<p>分解的唯一性（模掉压力常数）由$\text{Ker}(\mathbf{L}) \cap \text{Ker}(\mathbf{G}^T) = \{0\}$保证。</p>
 <h3 id="434">4.3.4 守恒性质分析</h3>
 <p>MAC网格的一个重要优势是在离散层面保持了关键的守恒定律：</p>
 <ol>
@@ -555,7 +555,7 @@ $$\nabla E(\mathbf{x}) = \mathbf{A}\mathbf{x} - \mathbf{b} = \mathbf{r}$$
 这里$\mathbf{r}$是残差向量。最小化$E(\mathbf{x})$等价于求解原线性系统。</p>
 <p><strong>Krylov子空间</strong></p>
 <p>从初始猜测$\mathbf{x}_0$出发，第$k$步的Krylov子空间定义为：
-$$\mathcal{K}_k(\mathbf{A}, \mathbf{r}_0) = \text{span}{\mathbf{r}_0, \mathbf{A}\mathbf{r}_0, \mathbf{A}^2\mathbf{r}_0, \ldots, \mathbf{A}^{k-1}\mathbf{r}_0}$$
+$$\mathcal{K}_k(\mathbf{A}, \mathbf{r}_0) = \text{span}\{\mathbf{r}_0, \mathbf{A}\mathbf{r}_0, \mathbf{A}^2\mathbf{r}_0, \ldots, \mathbf{A}^{k-1}\mathbf{r}_0\}$$
 其中$\mathbf{r}_0 = \mathbf{b} - \mathbf{A}\mathbf{x}_0$是初始残差。</p>
 <p><strong>共轭方向</strong></p>
 <p>CG的关键创新是使用$\mathbf{A}$-共轭（正交）的搜索方向：
@@ -818,10 +818,10 @@ $$e_{2i}^h = e_i^{2h}, \quad e_{2i+1}^h = \frac{1}{2}(e_i^{2h} + e_{i+1}^{2h})$$
 <li><strong>二维情况</strong></li>
 </ol>
 <p>九点限制（全权重）：
-$$r_{i,j}^{2h} = \frac{1}{16}\begin{bmatrix} 1 &amp; 2 &amp; 1 \ 2 &amp; 4 &amp; 2 \ 1 &amp; 2 &amp; 1 \end{bmatrix} \otimes r^h$$
+$$r_{i,j}^{2h} = \frac{1}{16}\begin{bmatrix} 1 &amp; 2 &amp; 1 \\ 2 &amp; 4 &amp; 2 \\ 1 &amp; 2 &amp; 1 \end{bmatrix} \otimes r^h$$
 双线性插值延拓：
 $$e_{2i+\alpha,2j+\beta}^h = (1-\alpha)(1-\beta)e_{i,j}^{2h} + \alpha(1-\beta)e_{i+1,j}^{2h} + (1-\alpha)\beta e_{i,j+1}^{2h} + \alpha\beta e_{i+1,j+1}^{2h}$$
-其中$\alpha, \beta \in {0, 1}$。</p>
+其中$\alpha, \beta \in \{0, 1\}$。</p>
 <p><strong>算子的伴随性质</strong></p>
 <p>为保持稳定性，限制和延拓算子应满足：
 $$(\mathbf{I}_{h}^{2h})^T = c \cdot \mathbf{I}_{2h}^{h}$$

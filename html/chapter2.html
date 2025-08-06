@@ -14,14 +14,14 @@
                 inlineMath: [['$', '$']],
                 displayMath: [['$$', '$$']],
                 processEscapes: false,
-                packages: {'[+]': ['noerrors']}
+                packages: {'[+]': ['noerrors', 'ams']}
             },
             options: {
                 ignoreHtmlClass: 'tex2jax_ignore',
                 processHtmlClass: 'tex2jax_process'
             },
             loader: {
-                load: ['[tex]/noerrors']
+                load: ['[tex]/noerrors', '[tex]/ams']
             }
         };
     </script>
@@ -79,7 +79,7 @@ $$\mathbf{f}_{ij}^{spring} = k_s \left( |\mathbf{x}_j - \mathbf{x}_i| - l_0 \rig
 <p>注意这里的符号约定：当弹簧被拉伸时（$|\mathbf{x}_j - \mathbf{x}_i| &gt; l_0$），力的方向指向对方质点。</p>
 <p><strong>数值稳定性考虑</strong>：当两质点重合时（$|\mathbf{x}_j - \mathbf{x}_i| \approx 0$），需要特殊处理避免除零：
 $$\mathbf{f}_{ij}^{spring} = \begin{cases}
-k_s \left( |\mathbf{d}| - l_0 \right) \frac{\mathbf{d}}{|\mathbf{d}|} &amp; \text{if } |\mathbf{d}| &gt; \epsilon \
+k_s \left( |\mathbf{d}| - l_0 \right) \frac{\mathbf{d}}{|\mathbf{d}|} &amp; \text{if } |\mathbf{d}| &gt; \epsilon \\
 \mathbf{0} &amp; \text{otherwise}
 \end{cases}$$
 其中 $\mathbf{d} = \mathbf{x}_j - \mathbf{x}_i$，$\epsilon \approx 10^{-6}$ 是数值容差。</p>
@@ -98,8 +98,8 @@ $$\frac{\partial \mathbf{f}_{ij}}{\partial \mathbf{x}_i} = -k_s \left[ \left(1 -
 <li>
 <p><strong>分段线性模型</strong>：
 $$k(l) = \begin{cases}
-   k_1 &amp; \text{if } l &lt; l_1 \
-   k_2 &amp; \text{if } l_1 \leq l &lt; l_2 \
+   k_1 &amp; \text{if } l &lt; l_1 \\
+   k_2 &amp; \text{if } l_1 \leq l &lt; l_2 \\
    k_3 &amp; \text{if } l \geq l_2
    \end{cases}$$</p>
 </li>
@@ -201,7 +201,7 @@ $$- (m_1 + m_2)gl_1\cos\theta_1 - m_2gl_2\cos\theta_2$$
 <li><strong>拉格朗日乘子法</strong>：添加约束力确保 $\mathbf{x}_i = \mathbf{x}_i^{fixed}$</li>
 </ol>
 <p>增广系统：
-$$\begin{bmatrix} \mathbf{M} &amp; \mathbf{J}^T \ \mathbf{J} &amp; \mathbf{0} \end{bmatrix} \begin{bmatrix} \ddot{\mathbf{q}} \ \boldsymbol{\lambda} \end{bmatrix} = \begin{bmatrix} \mathbf{f} \ \mathbf{b} \end{bmatrix}$$
+$$\begin{bmatrix} \mathbf{M} &amp; \mathbf{J}^T \\ \mathbf{J} &amp; \mathbf{0} \end{bmatrix} \begin{bmatrix} \ddot{\mathbf{q}} \\ \boldsymbol{\lambda} \end{bmatrix} = \begin{bmatrix} \mathbf{f} \\ \mathbf{b} \end{bmatrix}$$
 其中 $\mathbf{J}$ 是约束雅可比矩阵，$\boldsymbol{\lambda}$ 是拉格朗日乘子。</p>
 <ol start="3">
 <li>
@@ -214,7 +214,7 @@ $$\mathbf{f}_{penalty} = -k_{penalty}(\mathbf{x}_i - \mathbf{x}_i^{fixed}) - k_{
 </li>
 </ol>
 <p>将系统分块：
-$$\begin{bmatrix} \mathbf{M}_{ff} &amp; \mathbf{M}_{fc} \ \mathbf{M}_{cf} &amp; \mathbf{M}_{cc} \end{bmatrix} \begin{bmatrix} \ddot{\mathbf{q}}_f \ \ddot{\mathbf{q}}_c \end{bmatrix} = \begin{bmatrix} \mathbf{f}_f \ \mathbf{f}_c \end{bmatrix}$$
+$$\begin{bmatrix} \mathbf{M}_{ff} &amp; \mathbf{M}_{fc} \\ \mathbf{M}_{cf} &amp; \mathbf{M}_{cc} \end{bmatrix} \begin{bmatrix} \ddot{\mathbf{q}}_f \\ \ddot{\mathbf{q}}_c \end{bmatrix} = \begin{bmatrix} \mathbf{f}_f \\ \mathbf{f}_c \end{bmatrix}$$
 其中下标 $f$ 表示自由节点，$c$ 表示约束节点。只求解自由部分：
 $$\mathbf{M}_{ff} \ddot{\mathbf{q}}_f = \mathbf{f}_f - \mathbf{M}_{fc} \ddot{\mathbf{q}}_c$$</p>
 <h3 id="215">2.1.5 数据结构设计</h3>
@@ -515,8 +515,8 @@ $$k(l) = k_0 + k_1 \left(\frac{l - l_0}{l_0}\right)^2$$</p>
 <h4 id="_8">正交各向异性模型</h4>
 <p>更严格的处理使用正交各向异性本构关系：
 $$\boldsymbol{\sigma} = \begin{bmatrix}
-E_1/(1-\nu_{12}\nu_{21}) &amp; \nu_{12}E_2/(1-\nu_{12}\nu_{21}) &amp; 0 \
-\nu_{21}E_1/(1-\nu_{12}\nu_{21}) &amp; E_2/(1-\nu_{12}\nu_{21}) &amp; 0 \
+E_1/(1-\nu_{12}\nu_{21}) &amp; \nu_{12}E_2/(1-\nu_{12}\nu_{21}) &amp; 0 \\
+\nu_{21}E_1/(1-\nu_{12}\nu_{21}) &amp; E_2/(1-\nu_{12}\nu_{21}) &amp; 0 \\
 0 &amp; 0 &amp; G_{12}
 \end{bmatrix} \boldsymbol{\epsilon}$$
 其中：</p>
@@ -539,8 +539,8 @@ $$k_{effective} = k_1 \cos^2\phi + k_2 \sin^2\phi$$
 <p><strong>1. Kawabata模型</strong>（精确描述织物力学）：</p>
 <p>拉伸行为：
 $$F = \begin{cases}
-a_1 \epsilon &amp; \epsilon &lt; \epsilon_1 \
-a_2 (\epsilon - \epsilon_1) + F_1 &amp; \epsilon_1 \leq \epsilon &lt; \epsilon_2 \
+a_1 \epsilon &amp; \epsilon &lt; \epsilon_1 \\
+a_2 (\epsilon - \epsilon_1) + F_1 &amp; \epsilon_1 \leq \epsilon &lt; \epsilon_2 \\
 a_3 (\epsilon - \epsilon_2)^2 + F_2 &amp; \epsilon \geq \epsilon_2
 \end{cases}$$
 剪切行为：
@@ -598,7 +598,7 @@ $$\mathbf{f}_{penalty} = -k_c \cdot \text{penetration}^{3/2} \cdot \mathbf{n}$$
 <li>
 <p><strong>摩擦力</strong>（Coulomb模型）：
 $$\mathbf{f}_{friction} = \begin{cases}
-   -k_t \Delta \mathbf{x}_t &amp; \text{if } |\mathbf{f}_t| &lt; \mu |\mathbf{f}_n| \
+   -k_t \Delta \mathbf{x}_t &amp; \text{if } |\mathbf{f}_t| &lt; \mu |\mathbf{f}_n| \\
    -\mu |\mathbf{f}_n| \frac{\mathbf{v}_t}{|\mathbf{v}_t|} &amp; \text{otherwise}
    \end{cases}$$</p>
 </li>
@@ -836,7 +836,7 @@ $$A(\mathbf{r}) = \sum_j m_j \frac{A_j}{\rho_j} W(\mathbf{r} - \mathbf{r}_j, h)$
 <p>常用的核函数包括：</p>
 <p><strong>Poly6核</strong>（用于密度计算）：
 $$W_{poly6}(r, h) = \frac{315}{64\pi h^9} \begin{cases}
-(h^2 - r^2)^3 &amp; \text{if } r \leq h \
+(h^2 - r^2)^3 &amp; \text{if } r \leq h \\
 0 &amp; \text{otherwise}
 \end{cases}$$
 <strong>Spiky核</strong>（用于压力梯度）：
@@ -861,7 +861,7 @@ $$p_i = k\left(\left(\frac{\rho_i}{\rho_0}\right)^\gamma - 1\right)$$
 $$\Delta \mathbf{x}_i = -\frac{C_i}{\sum_k |\nabla_{\mathbf{x}_k} C_i|^2 + \epsilon} \sum_j \nabla_{\mathbf{x}_j} C_i$$
 其中梯度为：
 $$\nabla_{\mathbf{x}_j} C_i = \frac{1}{\rho_0} \begin{cases}
-\sum_k \nabla W_{ik} &amp; \text{if } i = j \
+\sum_k \nabla W_{ik} &amp; \text{if } i = j \\
 -\nabla W_{ij} &amp; \text{if } i \neq j
 \end{cases}$$</p>
 <h4 id="_23">迭代求解算法</h4>

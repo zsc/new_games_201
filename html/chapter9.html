@@ -14,14 +14,14 @@
                 inlineMath: [['$', '$']],
                 displayMath: [['$$', '$$']],
                 processEscapes: false,
-                packages: {'[+]': ['noerrors']}
+                packages: {'[+]': ['noerrors', 'ams']}
             },
             options: {
                 ignoreHtmlClass: 'tex2jax_ignore',
                 processHtmlClass: 'tex2jax_process'
             },
             loader: {
-                load: ['[tex]/noerrors']
+                load: ['[tex]/noerrors', '[tex]/ams']
             }
         };
     </script>
@@ -1400,7 +1400,7 @@ $$\boldsymbol{\theta}^* = \arg\min_{\boldsymbol{\theta}} |\mathbf{y}_{\text{sim}
 <h4 id="2_4">2. 轨迹优化</h4>
 <p><strong>问题定义：</strong>
 找到控制序列 $\mathbf{u}_0, \mathbf{u}_1, \ldots, \mathbf{u}_{T-1}$ 使物体达到目标状态：
-$$\min_{{\mathbf{u}_t}} \sum_{t=0}^{T} \ell_t(\mathbf{x}_t, \mathbf{u}_t) + \ell_T(\mathbf{x}_T)$$
+$$\min_{\{\mathbf{u}_t\}} \sum_{t=0}^{T} \ell_t(\mathbf{x}_t, \mathbf{u}_t) + \ell_T(\mathbf{x}_T)$$
 <strong>可微动力学约束：</strong>
 $$\mathbf{x}_{t+1} = f(\mathbf{x}_t, \mathbf{u}_t)$$
 <strong>梯度计算（通过伴随法）：</strong></p>
@@ -2055,7 +2055,7 @@ $$\frac{dJ}{d\boldsymbol{\theta}} = \int_{\partial\Omega} v_n \cdot \mathcal{L} 
 <li><strong>可微碰撞处理</strong>
    碰撞检测引入了不连续性：
 $$f(x) = \begin{cases}
-   x &amp; \text{if } x &gt; 0 \
+   x &amp; \text{if } x &gt; 0 \\
    0 &amp; \text{if } x \leq 0
    \end{cases}$$</li>
 </ol>

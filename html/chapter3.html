@@ -14,14 +14,14 @@
                 inlineMath: [['$', '$']],
                 displayMath: [['$$', '$$']],
                 processEscapes: false,
-                packages: {'[+]': ['noerrors']}
+                packages: {'[+]': ['noerrors', 'ams']}
             },
             options: {
                 ignoreHtmlClass: 'tex2jax_ignore',
                 processHtmlClass: 'tex2jax_process'
             },
             loader: {
-                load: ['[tex]/noerrors']
+                load: ['[tex]/noerrors', '[tex]/ams']
             }
         };
     </script>
@@ -63,9 +63,9 @@ $$-\frac{\partial \sigma_{ij}}{\partial x_j} = f_i, \quad i,j = 1,2,3$$
 $$\sigma_{ij} n_j = \overline{t}_i$$</p>
 <h4 id="_2">函数空间的选择</h4>
 <p><strong>弱形式推导的核心思想</strong>：将强形式方程乘以一个任意的测试函数（也称虚位移）$\mathbf{v} \in \mathcal{V}$，其中函数空间：
-$$\mathcal{V} = {\mathbf{v} : \mathbf{v} \in H^1(\Omega), \mathbf{v} = \mathbf{0} \text{ 在 } \Gamma_u \text{ 上}}$$
+$$\mathcal{V} = \{\mathbf{v} : \mathbf{v} \in H^1(\Omega), \mathbf{v} = \mathbf{0} \text{ 在 } \Gamma_u \text{ 上}\}$$
 这里 $H^1(\Omega)$ 是Sobolev空间，定义为：
-$$H^1(\Omega) = \left{\mathbf{v} : \int_\Omega |\mathbf{v}|^2 \, d\Omega &lt; \infty, \int_\Omega |\nabla \mathbf{v}|^2 \, d\Omega &lt; \infty \right}$$
+$$H^1(\Omega) = \left\{\mathbf{v} : \int_\Omega |\mathbf{v}|^2 \, d\Omega &lt; \infty, \int_\Omega |\nabla \mathbf{v}|^2 \, d\Omega &lt; \infty \right\}$$
 选择这个空间的物理意义：</p>
 <ul>
 <li>函数本身平方可积：保证位移场具有有限的动能</li>
@@ -232,7 +232,7 @@ $$\mathbf{u}^h(\mathbf{x}) = \sum_{i=1}^{n} N_i(\mathbf{x}) \mathbf{u}_i$$
 <ol>
 <li>
 <p><strong>插值性（Kronecker性质）</strong>：
-$$N_i(\mathbf{x}_j) = \delta_{ij} = \begin{cases} 1 &amp; \text{if } i = j \ 0 &amp; \text{if } i \neq j \end{cases}$$</p>
+$$N_i(\mathbf{x}_j) = \delta_{ij} = \begin{cases} 1 &amp; \text{if } i = j \\ 0 &amp; \text{if } i \neq j \end{cases}$$</p>
 </li>
 <li>
 <p><strong>单位分解（完备性）</strong>：
@@ -267,28 +267,28 @@ $$N_0 = \frac{1-\xi}{2}, \quad N_1 = \frac{1+\xi}{2}, \quad N_k = \phi_k(\xi) \t
 $$\mathbf{u}^h = \sum_{i=1}^{n} N_i \mathbf{u}_i = \mathbf{N} \mathbf{d}$$
 其中：
 $$\mathbf{N} = \begin{bmatrix}
-N_1 &amp; 0 &amp; 0 &amp; N_2 &amp; 0 &amp; 0 &amp; \cdots \
-0 &amp; N_1 &amp; 0 &amp; 0 &amp; N_2 &amp; 0 &amp; \cdots \
+N_1 &amp; 0 &amp; 0 &amp; N_2 &amp; 0 &amp; 0 &amp; \cdots \\
+0 &amp; N_1 &amp; 0 &amp; 0 &amp; N_2 &amp; 0 &amp; \cdots \\
 0 &amp; 0 &amp; N_1 &amp; 0 &amp; 0 &amp; N_2 &amp; \cdots
 \end{bmatrix}$$
 应变场的离散表示：
 $$\boldsymbol{\varepsilon}^h = \mathbf{L} \mathbf{u}^h = \mathbf{L} \mathbf{N} \mathbf{d} = \mathbf{B} \mathbf{d}$$
 其中微分算子矩阵：
 $$\mathbf{L} = \begin{bmatrix}
-\frac{\partial}{\partial x} &amp; 0 &amp; 0 \
-0 &amp; \frac{\partial}{\partial y} &amp; 0 \
-0 &amp; 0 &amp; \frac{\partial}{\partial z} \
-\frac{\partial}{\partial y} &amp; \frac{\partial}{\partial x} &amp; 0 \
-0 &amp; \frac{\partial}{\partial z} &amp; \frac{\partial}{\partial y} \
+\frac{\partial}{\partial x} &amp; 0 &amp; 0 \\
+0 &amp; \frac{\partial}{\partial y} &amp; 0 \\
+0 &amp; 0 &amp; \frac{\partial}{\partial z} \\
+\frac{\partial}{\partial y} &amp; \frac{\partial}{\partial x} &amp; 0 \\
+0 &amp; \frac{\partial}{\partial z} &amp; \frac{\partial}{\partial y} \\
 \frac{\partial}{\partial z} &amp; 0 &amp; \frac{\partial}{\partial x}
 \end{bmatrix}$$
 应变-位移矩阵 $\mathbf{B} = \mathbf{L} \mathbf{N}$ 的具体形式：
 $$\mathbf{B}_i = \begin{bmatrix}
-\frac{\partial N_i}{\partial x} &amp; 0 &amp; 0 \
-0 &amp; \frac{\partial N_i}{\partial y} &amp; 0 \
-0 &amp; 0 &amp; \frac{\partial N_i}{\partial z} \
-\frac{\partial N_i}{\partial y} &amp; \frac{\partial N_i}{\partial x} &amp; 0 \
-0 &amp; \frac{\partial N_i}{\partial z} &amp; \frac{\partial N_i}{\partial y} \
+\frac{\partial N_i}{\partial x} &amp; 0 &amp; 0 \\
+0 &amp; \frac{\partial N_i}{\partial y} &amp; 0 \\
+0 &amp; 0 &amp; \frac{\partial N_i}{\partial z} \\
+\frac{\partial N_i}{\partial y} &amp; \frac{\partial N_i}{\partial x} &amp; 0 \\
+0 &amp; \frac{\partial N_i}{\partial z} &amp; \frac{\partial N_i}{\partial y} \\
 \frac{\partial N_i}{\partial z} &amp; 0 &amp; \frac{\partial N_i}{\partial x}
 \end{bmatrix}$$</p>
 <h4 id="galerkin">Galerkin方法与刚度矩阵推导</h4>
@@ -309,11 +309,11 @@ $$\mathbf{K}^e = \int_{\Omega_e} \mathbf{B}^T \mathbf{D} \mathbf{B} \, d\Omega$$
 $$\mathbf{K}^e = \int_{-1}^{1} \int_{-1}^{1} \int_{-1}^{1} \mathbf{B}^T(\boldsymbol{\xi}) \mathbf{D} \mathbf{B}(\boldsymbol{\xi}) \det(\mathbf{J}(\boldsymbol{\xi})) \, d\xi d\eta d\zeta$$
 材料刚度矩阵 $\mathbf{D}$ 对于各向同性线弹性材料：
 $$\mathbf{D} = \frac{E}{(1+\nu)(1-2\nu)} \begin{bmatrix}
-1-\nu &amp; \nu &amp; \nu &amp; 0 &amp; 0 &amp; 0 \
-\nu &amp; 1-\nu &amp; \nu &amp; 0 &amp; 0 &amp; 0 \
-\nu &amp; \nu &amp; 1-\nu &amp; 0 &amp; 0 &amp; 0 \
-0 &amp; 0 &amp; 0 &amp; \frac{1-2\nu}{2} &amp; 0 &amp; 0 \
-0 &amp; 0 &amp; 0 &amp; 0 &amp; \frac{1-2\nu}{2} &amp; 0 \
+1-\nu &amp; \nu &amp; \nu &amp; 0 &amp; 0 &amp; 0 \\
+\nu &amp; 1-\nu &amp; \nu &amp; 0 &amp; 0 &amp; 0 \\
+\nu &amp; \nu &amp; 1-\nu &amp; 0 &amp; 0 &amp; 0 \\
+0 &amp; 0 &amp; 0 &amp; \frac{1-2\nu}{2} &amp; 0 &amp; 0 \\
+0 &amp; 0 &amp; 0 &amp; 0 &amp; \frac{1-2\nu}{2} &amp; 0 \\
 0 &amp; 0 &amp; 0 &amp; 0 &amp; 0 &amp; \frac{1-2\nu}{2}
 \end{bmatrix}$$</p>
 <h4 id="_19">矩阵组装过程</h4>
@@ -384,17 +384,17 @@ $$\mathbf{K} = \sum_{e=1}^{n_e} \mathbf{L}_e^T \mathbf{K}^e \mathbf{L}_e$$
 <h4 id="_22">参考单元与形函数</h4>
 <p>在参考坐标系 $(\xi, \eta, \zeta) \in [-1,1]^3$ 中，八个节点的位置为：
 $$\begin{align}
-&amp;\text{节点1: } (-1, -1, -1), \quad \text{节点2: } (1, -1, -1) \
-&amp;\text{节点3: } (1, 1, -1), \quad \text{节点4: } (-1, 1, -1) \
-&amp;\text{节点5: } (-1, -1, 1), \quad \text{节点6: } (1, -1, 1) \
+&amp;\text{节点1: } (-1, -1, -1), \quad \text{节点2: } (1, -1, -1) \\
+&amp;\text{节点3: } (1, 1, -1), \quad \text{节点4: } (-1, 1, -1) \\
+&amp;\text{节点5: } (-1, -1, 1), \quad \text{节点6: } (1, -1, 1) \\
 &amp;\text{节点7: } (1, 1, 1), \quad \text{节点8: } (-1, 1, 1)
 \end{align}$$
 三线性形函数定义为：
 $$N_i(\xi, \eta, \zeta) = \frac{1}{8}(1 + \xi_i\xi)(1 + \eta_i\eta)(1 + \zeta_i\zeta)$$
 形函数的导数（在参考坐标系中）：
 $$\begin{align}
-\frac{\partial N_i}{\partial \xi} &amp;= \frac{1}{8}\xi_i(1 + \eta_i\eta)(1 + \zeta_i\zeta) \
-\frac{\partial N_i}{\partial \eta} &amp;= \frac{1}{8}(1 + \xi_i\xi)\eta_i(1 + \zeta_i\zeta) \
+\frac{\partial N_i}{\partial \xi} &amp;= \frac{1}{8}\xi_i(1 + \eta_i\eta)(1 + \zeta_i\zeta) \\
+\frac{\partial N_i}{\partial \eta} &amp;= \frac{1}{8}(1 + \xi_i\xi)\eta_i(1 + \zeta_i\zeta) \\
 \frac{\partial N_i}{\partial \zeta} &amp;= \frac{1}{8}(1 + \xi_i\xi)(1 + \eta_i\eta)\zeta_i
 \end{align}$$</p>
 <h4 id="_23">等参变换与雅可比矩阵</h4>
@@ -402,8 +402,8 @@ $$\begin{align}
 $$\mathbf{x}(\xi, \eta, \zeta) = \sum_{i=1}^{8} N_i(\xi, \eta, \zeta) \mathbf{x}_i$$
 雅可比矩阵定义坐标变换的局部线性近似：
 $$\mathbf{J} = \frac{\partial \mathbf{x}}{\partial \boldsymbol{\xi}} = \begin{bmatrix}
-\frac{\partial x}{\partial \xi} &amp; \frac{\partial y}{\partial \xi} &amp; \frac{\partial z}{\partial \xi} \
-\frac{\partial x}{\partial \eta} &amp; \frac{\partial y}{\partial \eta} &amp; \frac{\partial z}{\partial \eta} \
+\frac{\partial x}{\partial \xi} &amp; \frac{\partial y}{\partial \xi} &amp; \frac{\partial z}{\partial \xi} \\
+\frac{\partial x}{\partial \eta} &amp; \frac{\partial y}{\partial \eta} &amp; \frac{\partial z}{\partial \eta} \\
 \frac{\partial x}{\partial \zeta} &amp; \frac{\partial y}{\partial \zeta} &amp; \frac{\partial z}{\partial \zeta}
 \end{bmatrix} = \sum_{i=1}^{8} \mathbf{x}_i \otimes \nabla_{\boldsymbol{\xi}} N_i$$
 形函数在物理坐标中的导数通过链式法则计算：
@@ -426,9 +426,9 @@ $$L_i = \frac{V_i}{V}, \quad i = 1,2,3,4$$
 其中 $V_i$ 是由点 $\mathbf{x}$ 和对面（去掉节点 $i$ 的三角形）构成的四面体体积，$V$ 是整个四面体体积。</p>
 <p>体积计算公式：
 $$V = \frac{1}{6}\det\begin{bmatrix}
-x_1 &amp; y_1 &amp; z_1 &amp; 1 \
-x_2 &amp; y_2 &amp; z_2 &amp; 1 \
-x_3 &amp; y_3 &amp; z_3 &amp; 1 \
+x_1 &amp; y_1 &amp; z_1 &amp; 1 \\
+x_2 &amp; y_2 &amp; z_2 &amp; 1 \\
+x_3 &amp; y_3 &amp; z_3 &amp; 1 \\
 x_4 &amp; y_4 &amp; z_4 &amp; 1
 \end{bmatrix}$$
 线性形函数恰好等于体积坐标：$N_i = L_i$。</p>
@@ -438,11 +438,11 @@ $$\nabla L_i = -\frac{\mathbf{n}_i A_i}{3V}$$
 其中 $\mathbf{n}_i$ 是对面的外法向量，$A_i$ 是对面的面积。</p>
 <p>对于线性四面体，应变是常数，因此 $\mathbf{B}$ 矩阵在整个单元内保持不变：
 $$\mathbf{B} = \frac{1}{6V} \begin{bmatrix}
-b_1 &amp; 0 &amp; 0 &amp; b_2 &amp; 0 &amp; 0 &amp; b_3 &amp; 0 &amp; 0 &amp; b_4 &amp; 0 &amp; 0 \
-0 &amp; c_1 &amp; 0 &amp; 0 &amp; c_2 &amp; 0 &amp; 0 &amp; c_3 &amp; 0 &amp; 0 &amp; c_4 &amp; 0 \
-0 &amp; 0 &amp; d_1 &amp; 0 &amp; 0 &amp; d_2 &amp; 0 &amp; 0 &amp; d_3 &amp; 0 &amp; 0 &amp; d_4 \
-c_1 &amp; b_1 &amp; 0 &amp; c_2 &amp; b_2 &amp; 0 &amp; c_3 &amp; b_3 &amp; 0 &amp; c_4 &amp; b_4 &amp; 0 \
-0 &amp; d_1 &amp; c_1 &amp; 0 &amp; d_2 &amp; c_2 &amp; 0 &amp; d_3 &amp; c_3 &amp; 0 &amp; d_4 &amp; c_4 \
+b_1 &amp; 0 &amp; 0 &amp; b_2 &amp; 0 &amp; 0 &amp; b_3 &amp; 0 &amp; 0 &amp; b_4 &amp; 0 &amp; 0 \\
+0 &amp; c_1 &amp; 0 &amp; 0 &amp; c_2 &amp; 0 &amp; 0 &amp; c_3 &amp; 0 &amp; 0 &amp; c_4 &amp; 0 \\
+0 &amp; 0 &amp; d_1 &amp; 0 &amp; 0 &amp; d_2 &amp; 0 &amp; 0 &amp; d_3 &amp; 0 &amp; 0 &amp; d_4 \\
+c_1 &amp; b_1 &amp; 0 &amp; c_2 &amp; b_2 &amp; 0 &amp; c_3 &amp; b_3 &amp; 0 &amp; c_4 &amp; b_4 &amp; 0 \\
+0 &amp; d_1 &amp; c_1 &amp; 0 &amp; d_2 &amp; c_2 &amp; 0 &amp; d_3 &amp; c_3 &amp; 0 &amp; d_4 &amp; c_4 \\
 d_1 &amp; 0 &amp; b_1 &amp; d_2 &amp; 0 &amp; b_2 &amp; d_3 &amp; 0 &amp; b_3 &amp; d_4 &amp; 0 &amp; b_4
 \end{bmatrix}$$
 其中：
@@ -467,11 +467,11 @@ $$\overline{\mathbf{B}} = \mathbf{B}_{\text{dev}} + \frac{1}{3}\overline{\mathbf
 <h4 id="_28">混合格式</h4>
 <p>引入压力 $p$ 作为独立变量，形成混合变分原理：
 $$\begin{align}
-\int_\Omega \text{dev}(\boldsymbol{\varepsilon}) : 2\mu \text{dev}(\boldsymbol{\varepsilon}) \, d\Omega &amp;+ \int_\Omega p \nabla \cdot \mathbf{v} \, d\Omega = \int_\Omega \mathbf{v} \cdot \mathbf{f} \, d\Omega \
+\int_\Omega \text{dev}(\boldsymbol{\varepsilon}) : 2\mu \text{dev}(\boldsymbol{\varepsilon}) \, d\Omega &amp;+ \int_\Omega p \nabla \cdot \mathbf{v} \, d\Omega = \int_\Omega \mathbf{v} \cdot \mathbf{f} \, d\Omega \\
 \int_\Omega q \left(\nabla \cdot \mathbf{u} - \frac{p}{K}\right) \, d\Omega &amp;= 0
 \end{align}$$
 这导致鞍点问题：
-$$\begin{bmatrix} \mathbf{A} &amp; \mathbf{B}^T \ \mathbf{B} &amp; -\mathbf{C} \end{bmatrix} \begin{bmatrix} \mathbf{U} \ \mathbf{P} \end{bmatrix} = \begin{bmatrix} \mathbf{F} \ \mathbf{0} \end{bmatrix}$$
+$$\begin{bmatrix} \mathbf{A} &amp; \mathbf{B}^T \\ \mathbf{B} &amp; -\mathbf{C} \end{bmatrix} \begin{bmatrix} \mathbf{U} \\ \mathbf{P} \end{bmatrix} = \begin{bmatrix} \mathbf{F} \\ \mathbf{0} \end{bmatrix}$$
 稳定性要求满足inf-sup条件（LBB条件）。</p>
 <h2 id="33">3.3 边界条件处理技巧</h2>
 <p>边界条件的正确施加是有限元分析成功的关键。不当的处理可能导致方程组奇异、收敛困难或精度损失。本节详细讨论各类边界条件的数学基础和实现技巧。</p>
@@ -493,7 +493,7 @@ $$\begin{bmatrix} \mathbf{A} &amp; \mathbf{B}^T \ \mathbf{B} &amp; -\mathbf{C} \
 <ol start="2">
 <li><strong>矩阵形式</strong>：
    原系统：
-$$\begin{bmatrix} K_{aa} &amp; K_{ab} \ K_{ba} &amp; K_{bb} \end{bmatrix} \begin{bmatrix} U_a \ U_b \end{bmatrix} = \begin{bmatrix} F_a \ F_b \end{bmatrix}$$
+$$\begin{bmatrix} K_{aa} &amp; K_{ab} \\ K_{ba} &amp; K_{bb} \end{bmatrix} \begin{bmatrix} U_a \\ U_b \end{bmatrix} = \begin{bmatrix} F_a \\ F_b \end{bmatrix}$$
 其中 $U_b = \overline{U}_b$ 是约束自由度。修改后：
 $$K_{aa} U_a = F_a - K_{ab} \overline{U}_b$$</li>
 </ol>
@@ -518,7 +518,7 @@ $$\tilde{K}_{ii} = K_{ii} + \alpha, \quad \tilde{F}_i = F_i + \alpha \overline{u
 <p>引入拉格朗日乘子 $\lambda$ 作为约束反力：
 $$L(\mathbf{u}, \boldsymbol{\lambda}) = \Pi(\mathbf{u}) + \sum_i \lambda_i (u_i - \overline{u}_i)$$
 导致扩展的鞍点系统：
-$$\begin{bmatrix} \mathbf{K} &amp; \mathbf{C}^T \ \mathbf{C} &amp; \mathbf{0} \end{bmatrix} \begin{bmatrix} \mathbf{U} \ \boldsymbol{\lambda} \end{bmatrix} = \begin{bmatrix} \mathbf{F} \ \mathbf{g} \end{bmatrix}$$
+$$\begin{bmatrix} \mathbf{K} &amp; \mathbf{C}^T \\ \mathbf{C} &amp; \mathbf{0} \end{bmatrix} \begin{bmatrix} \mathbf{U} \\ \boldsymbol{\lambda} \end{bmatrix} = \begin{bmatrix} \mathbf{F} \\ \mathbf{g} \end{bmatrix}$$
 其中 $\mathbf{C}$ 是约束矩阵，$\mathbf{g}$ 是约束值向量。</p>
 <p><strong>数值考虑</strong>：</p>
 <ul>
@@ -565,13 +565,13 @@ $$\overline{\boldsymbol{\sigma}} : \overline{\boldsymbol{\varepsilon}} = \frac{1
 <h4 id="hertz-signorini-moreau">Hertz-Signorini-Moreau条件</h4>
 <p>接触条件的数学表述：
 $$\begin{cases}
-g_N \geq 0 &amp; \text{（间隙非负）} \
-t_N \leq 0 &amp; \text{（压力非正）} \
+g_N \geq 0 &amp; \text{（间隙非负）} \\
+t_N \leq 0 &amp; \text{（压力非正）} \\
 g_N \cdot t_N = 0 &amp; \text{（互补条件）}
 \end{cases}$$
 对于摩擦接触，还需满足Coulomb定律：
 $$\begin{cases}
-|\mathbf{t}_T| \leq \mu |t_N| &amp; \text{（粘着）} \
+|\mathbf{t}_T| \leq \mu |t_N| &amp; \text{（粘着）} \\
 |\mathbf{t}_T| = \mu |t_N| \Rightarrow \exists \lambda &gt; 0: \dot{\mathbf{g}}_T = -\lambda \mathbf{t}_T &amp; \text{（滑动）}
 \end{cases}$$</p>
 <h4 id="_35">数值方法</h4>
@@ -579,12 +579,12 @@ $$\begin{cases}
 <li>
 <p><strong>罚函数法</strong>：
 $$t_N = \begin{cases}
-   -\epsilon_N g_N &amp; \text{if } g_N &lt; 0 \
+   -\epsilon_N g_N &amp; \text{if } g_N &lt; 0 \\
    0 &amp; \text{otherwise}
    \end{cases}$$
 切向采用弹性-滑动模型：
 $$\mathbf{t}_T = \begin{cases}
-   -\epsilon_T \mathbf{g}_T &amp; \text{if } |\epsilon_T \mathbf{g}_T| &lt; \mu |t_N| \
+   -\epsilon_T \mathbf{g}_T &amp; \text{if } |\epsilon_T \mathbf{g}_T| &lt; \mu |t_N| \\
    -\mu |t_N| \frac{\mathbf{g}_T}{|\mathbf{g}_T|} &amp; \text{otherwise}
    \end{cases}$$</p>
 </li>
@@ -630,7 +630,7 @@ $$\lambda_N^{k+1} = \max(0, \lambda_N^k - \epsilon_N g_N^k)$$</p>
 <h3 id="341">3.4.1 可逆性约束</h3>
 <p>当 $\det(\mathbf{F}) \leq 0$ 时，标准本构模型失效。可逆有限元通过修改应变能函数保证物理合理性：
 $$\Psi_{\text{invertible}}(\mathbf{F}) = \begin{cases}
-\Psi(\mathbf{F}) &amp; \text{if } \det(\mathbf{F}) &gt; \delta \
+\Psi(\mathbf{F}) &amp; \text{if } \det(\mathbf{F}) &gt; \delta \\
 \Psi(\mathbf{F}_{\text{proj}}) + \text{barrier} &amp; \text{otherwise}
 \end{cases}$$
 其中 $\mathbf{F}_{\text{proj}}$ 是投影到可逆空间的变形梯度。</p>
@@ -669,9 +669,9 @@ $$E(\rho) = \rho^p E_0$$
 其中 $p &gt; 1$ 是惩罚参数，推动设计向0-1分布收敛。</p>
 <p>优化问题表述：
 $$\begin{aligned}
-\min_{\rho} \quad &amp; c = \mathbf{U}^T \mathbf{K}(\rho) \mathbf{U} \
-\text{s.t.} \quad &amp; \mathbf{K}(\rho) \mathbf{U} = \mathbf{F} \
-&amp; \sum_e v_e \rho_e \leq V^* \
+\min_{\rho} \quad &amp; c = \mathbf{U}^T \mathbf{K}(\rho) \mathbf{U} \\
+\text{s.t.} \quad &amp; \mathbf{K}(\rho) \mathbf{U} = \mathbf{F} \\
+&amp; \sum_e v_e \rho_e \leq V^* \\
 &amp; 0 &lt; \rho_{\min} \leq \rho_e \leq 1
 \end{aligned}$$</p>
 <h3 id="352">3.5.2 灵敏度分析</h3>
@@ -718,7 +718,7 @@ $$\int_0^L EA \frac{du}{dx} \frac{dv}{dx} dx = \int_0^L f v dx$$
 <summary>答案</summary>
 <p>形函数导数：$\frac{dN_1}{dx} = -\frac{1}{L}$，$\frac{dN_2}{dx} = \frac{1}{L}$</p>
 <p>刚度矩阵：
-$$\mathbf{K} = \frac{EA}{L} \begin{bmatrix} 1 &amp; -1 \ -1 &amp; 1 \end{bmatrix}$$
+$$\mathbf{K} = \frac{EA}{L} \begin{bmatrix} 1 &amp; -1 \\ -1 &amp; 1 \end{bmatrix}$$
 这正是经典的杆单元刚度矩阵。</p>
 </details>
 <p><strong>3.2</strong> 证明四面体单元的体积坐标满足：

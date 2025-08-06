@@ -14,14 +14,14 @@
                 inlineMath: [['$', '$']],
                 displayMath: [['$$', '$$']],
                 processEscapes: false,
-                packages: {'[+]': ['noerrors']}
+                packages: {'[+]': ['noerrors', 'ams']}
             },
             options: {
                 ignoreHtmlClass: 'tex2jax_ignore',
                 processHtmlClass: 'tex2jax_process'
             },
             loader: {
-                load: ['[tex]/noerrors']
+                load: ['[tex]/noerrors', '[tex]/ams']
             }
         };
     </script>
@@ -62,16 +62,16 @@ $$\frac{\partial \phi}{\partial t} + u \frac{\partial \phi}{\partial x} = 0$$
 对于空间导数的离散，WENO-5格式使用五个点构造三个候选模板：</p>
 <p><strong>候选模板</strong>：</p>
 <ul>
-<li>$S_0$: 使用点 ${i-2, i-1, i}$</li>
-<li>$S_1$: 使用点 ${i-1, i, i+1}$  </li>
-<li>$S_2$: 使用点 ${i, i+1, i+2}$</li>
+<li>$S_0$: 使用点 $\{i-2, i-1, i\}$</li>
+<li>$S_1$: 使用点 $\{i-1, i, i+1\}$  </li>
+<li>$S_2$: 使用点 $\{i, i+1, i+2\}$</li>
 </ul>
 <p>每个模板可以构造一个三阶精度的插值多项式。以$S_k$表示第k个模板，其对应的数值通量为：
 $$\hat{f}_k = \sum_{j=0}^{2} c_{kj} f_{i-k+j}$$
 其中系数$c_{kj}$由泰勒展开确定。具体地，对于正速度$u &gt; 0$的情况：
 $$\begin{aligned}
-c_{00} &amp;= \frac{1}{3}, \quad c_{01} = \frac{5}{6}, \quad c_{02} = -\frac{1}{6} \
-c_{10} &amp;= -\frac{1}{6}, \quad c_{11} = \frac{5}{6}, \quad c_{12} = \frac{1}{3} \
+c_{00} &amp;= \frac{1}{3}, \quad c_{01} = \frac{5}{6}, \quad c_{02} = -\frac{1}{6} \\
+c_{10} &amp;= -\frac{1}{6}, \quad c_{11} = \frac{5}{6}, \quad c_{12} = \frac{1}{3} \\
 c_{20} &amp;= \frac{1}{3}, \quad c_{21} = -\frac{7}{6}, \quad c_{22} = \frac{11}{6}
 \end{aligned}$$
 <strong>非线性权重</strong>：
@@ -87,8 +87,8 @@ $$\omega_k = \frac{\alpha_k}{\sum_{l=0}^{2} \alpha_l}, \quad \alpha_k = \frac{d_
 $$\beta_k = \sum_{l=1}^{2} \int_{x_{i-1/2}}^{x_{i+1/2}} \Delta x^{2l-1} \left(\frac{\partial^l p_k}{\partial x^l}\right)^2 dx$$
 其中$p_k(x)$是模板$S_k$上的插值多项式。对于均匀网格，光滑度指标有显式表达式：
 $$\begin{aligned}
-\beta_0 &amp;= \frac{13}{12}(f_{i-2} - 2f_{i-1} + f_i)^2 + \frac{1}{4}(f_{i-2} - 4f_{i-1} + 3f_i)^2 \
-\beta_1 &amp;= \frac{13}{12}(f_{i-1} - 2f_i + f_{i+1})^2 + \frac{1}{4}(f_{i-1} - f_{i+1})^2 \
+\beta_0 &amp;= \frac{13}{12}(f_{i-2} - 2f_{i-1} + f_i)^2 + \frac{1}{4}(f_{i-2} - 4f_{i-1} + 3f_i)^2 \\
+\beta_1 &amp;= \frac{13}{12}(f_{i-1} - 2f_i + f_{i+1})^2 + \frac{1}{4}(f_{i-1} - f_{i+1})^2 \\
 \beta_2 &amp;= \frac{13}{12}(f_i - 2f_{i+1} + f_{i+2})^2 + \frac{1}{4}(3f_i - 4f_{i+1} + f_{i+2})^2
 \end{aligned}$$</p>
 <h3 id="512-bfecc">5.1.2 BFECC方法</h3>
@@ -129,7 +129,7 @@ $$\phi^{**} = \phi^n - 2E_f + O(\Delta t^3)$$
 <p><strong>MacCormack格式的关系</strong>：
 BFECC可以看作MacCormack格式的推广。MacCormack格式的预测-校正步骤：
 $$\begin{aligned}
-\phi^{*} &amp;= \phi^n - \frac{\Delta t}{\Delta x}(f_{i+1}^n - f_i^n) \quad \text{(预测)} \
+\phi^{*} &amp;= \phi^n - \frac{\Delta t}{\Delta x}(f_{i+1}^n - f_i^n) \quad \text{(预测)} \\
 \phi^{n+1} &amp;= \frac{1}{2}[\phi^n + \phi^{*} - \frac{\Delta t}{\Delta x}(f_i^{*} - f_{i-1}^{*})] \quad \text{(校正)}
 \end{aligned}$$
 BFECC通过完整的前后输送提供了更准确的误差估计。</p>
@@ -181,8 +181,8 @@ $$TV(\phi^{n+1}) \leq TV(\phi^n)$$
 <h3 id="521">5.2.1 有符号距离场</h3>
 <p>等势面方法的核心是用有符号距离函数$\phi(\mathbf{x}, t)$隐式表示界面：
 $$\phi(\mathbf{x}, t) = \begin{cases}
-+d(\mathbf{x}, \Gamma) &amp; \text{如果 } \mathbf{x} \text{ 在界面外部} \
-0 &amp; \text{如果 } \mathbf{x} \text{ 在界面上} \
++d(\mathbf{x}, \Gamma) &amp; \text{如果 } \mathbf{x} \text{ 在界面外部} \\
+0 &amp; \text{如果 } \mathbf{x} \text{ 在界面上} \\
 -d(\mathbf{x}, \Gamma) &amp; \text{如果 } \mathbf{x} \text{ 在界面内部}
 \end{cases}$$
 其中$d(\mathbf{x}, \Gamma)$是点$\mathbf{x}$到界面$\Gamma$的最短距离。</p>
@@ -200,15 +200,15 @@ $$\frac{\partial \phi}{\partial t} + \mathbf{u} \cdot \nabla\phi = 0$$
 <p><strong>HJ-WENO格式</strong>：
 对于$\phi_x$的逼近，使用迎风方向：
 $$\phi_x \approx \begin{cases}
-D^{-x}\phi &amp; \text{如果 } u &gt; 0 \
+D^{-x}\phi &amp; \text{如果 } u &gt; 0 \\
 D^{+x}\phi &amp; \text{如果 } u &lt; 0
 \end{cases}$$
 其中$D^{\pm x}$表示单边差分算子，具体使用WENO重构。</p>
 <p><strong>时间积分</strong>：
 通常采用TVD Runge-Kutta方法：
 $$\begin{aligned}
-\phi^{(1)} &amp;= \phi^n - \Delta t L(\phi^n) \
-\phi^{(2)} &amp;= \frac{3}{4}\phi^n + \frac{1}{4}\phi^{(1)} - \frac{1}{4}\Delta t L(\phi^{(1)}) \
+\phi^{(1)} &amp;= \phi^n - \Delta t L(\phi^n) \\
+\phi^{(2)} &amp;= \frac{3}{4}\phi^n + \frac{1}{4}\phi^{(1)} - \frac{1}{4}\Delta t L(\phi^{(1)}) \\
 \phi^{n+1} &amp;= \frac{1}{3}\phi^n + \frac{2}{3}\phi^{(2)} - \frac{2}{3}\Delta t L(\phi^{(2)})
 \end{aligned}$$
 其中$L(\phi) = \mathbf{u} \cdot \nabla\phi$。</p>
@@ -234,7 +234,7 @@ $$\frac{\partial p}{\partial x}\bigg|_{i+1/2} = \frac{p_{i+1} - p_i}{\Delta x} +
 $$\mathbf{F}_{st} = \sigma\kappa\delta(\phi)\nabla\phi$$
 其中$\delta(\phi)$是Dirac delta函数的光滑近似：
 $$\delta_\epsilon(\phi) = \begin{cases}
-\frac{1}{2\epsilon}\left(1 + \cos\left(\frac{\pi\phi}{\epsilon}\right)\right) &amp; |\phi| &lt; \epsilon \
+\frac{1}{2\epsilon}\left(1 + \cos\left(\frac{\pi\phi}{\epsilon}\right)\right) &amp; |\phi| &lt; \epsilon \\
 0 &amp; \text{otherwise}
 \end{cases}$$
 通常取$\epsilon = 1.5\Delta x$。</p>
@@ -253,7 +253,7 @@ $$S(\phi_0) = \frac{\phi_0}{\sqrt{\phi_0^2 + |\nabla\phi_0|^2\Delta x^2}}$$
 <strong>HJ-WENO离散化</strong>：
 对于$|\nabla\phi|$的计算，使用Godunov's scheme：
 $$|\nabla\phi| = \begin{cases}
-\sqrt{\max(D^{-x}_+\phi, 0)^2 + \min(D^{+x}_+\phi, 0)^2 + \cdots} &amp; S &gt; 0 \
+\sqrt{\max(D^{-x}_+\phi, 0)^2 + \min(D^{+x}_+\phi, 0)^2 + \cdots} &amp; S &gt; 0 \\
 \sqrt{\min(D^{-x}_-\phi, 0)^2 + \max(D^{+x}_-\phi, 0)^2 + \cdots} &amp; S &lt; 0
 \end{cases}$$
 其中$D^{\pm x}$使用WENO重构获得高阶精度。</p>
@@ -272,10 +272,10 @@ $$\lambda = -\frac{\int_\Omega S(\phi_0)(1 - |\nabla\phi|)H'(\phi_0)d\Omega}{\in
 </ol>
 <p>其中$s_{i,j}$由相邻点通过迎风格式计算。具体地，对于2D情况：
 $$s_{i,j} = \min \begin{cases}
-\phi_{i-1,j} + \Delta x \
-\phi_{i+1,j} + \Delta x \
-\phi_{i,j-1} + \Delta y \
-\phi_{i,j+1} + \Delta y \
+\phi_{i-1,j} + \Delta x \\
+\phi_{i+1,j} + \Delta x \\
+\phi_{i,j-1} + \Delta y \\
+\phi_{i,j+1} + \Delta y \\
 \text{solve}(\phi_x, \phi_y)
 \end{cases}$$
 其中$\text{solve}(\phi_x, \phi_y)$求解二次方程：
@@ -310,7 +310,7 @@ $$L_o \approx L_e + \frac{1}{N} \sum_{i=1}^{N} \frac{f_r(\omega_i) L_i(\omega_i)
 <p><strong>俄罗斯轮盘赌</strong>：
 为避免无限递归，使用俄罗斯轮盘赌终止路径：
 $$L = \begin{cases}
-L_e + \frac{f_r L_i |\cos\theta|}{p(\omega)P_{rr}} &amp; \text{以概率 } P_{rr} \
+L_e + \frac{f_r L_i |\cos\theta|}{p(\omega)P_{rr}} &amp; \text{以概率 } P_{rr} \\
 L_e &amp; \text{以概率 } 1 - P_{rr}
 \end{cases}$$
 通常选择$P_{rr} = \min(1, \rho_{max})$，其中$\rho_{max}$是最大反射率。</p>
@@ -419,7 +419,7 @@ $$L \approx \sum_{i=0}^{N-1} T_i \alpha_i c_i + T_N L_{bg}$$
 <li>空间-频率分析</li>
 </ul>
 <p>下采样时保持物理量守恒：
-$$\rho_{l+1}(i,j,k) = \frac{1}{8}\sum_{di,dj,dk \in {0,1}} \rho_l(2i+di, 2j+dj, 2k+dk)$$</p>
+$$\rho_{l+1}(i,j,k) = \frac{1}{8}\sum_{di,dj,dk \in \{0,1\}} \rho_l(2i+di, 2j+dj, 2k+dk)$$</p>
 <h3 id="543">5.4.3 光线积分优化</h3>
 <p><strong>自适应采样</strong>：
 根据密度梯度调整采样率：
@@ -497,7 +497,7 @@ $$\text{next} = \arg\min(tMaxX, tMaxY, tMaxZ)$$
 <strong>数值稳定性</strong>：
 处理方向分量接近零的情况：
 $$tDelta_i = \begin{cases}
-|1.0 / d_i| &amp; \text{如果 } |d_i| &gt; \epsilon \
+|1.0 / d_i| &amp; \text{如果 } |d_i| &gt; \epsilon \\
 \infty &amp; \text{否则}
 \end{cases}$$</p>
 <h3 id="552-dda">5.5.2 DDA优化技术</h3>

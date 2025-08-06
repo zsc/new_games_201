@@ -14,14 +14,14 @@
                 inlineMath: [['$', '$']],
                 displayMath: [['$$', '$$']],
                 processEscapes: false,
-                packages: {'[+]': ['noerrors']}
+                packages: {'[+]': ['noerrors', 'ams']}
             },
             options: {
                 ignoreHtmlClass: 'tex2jax_ignore',
                 processHtmlClass: 'tex2jax_process'
             },
             loader: {
-                load: ['[tex]/noerrors']
+                load: ['[tex]/noerrors', '[tex]/ams']
             }
         };
     </script>
@@ -282,12 +282,12 @@ $$\frac{\mathbf{F}^{n+1} - \mathbf{F}^n}{\Delta t} \approx \mathbf{L}^{n+1} \mat
 $$N_i(\mathbf{x}) = \prod_{d=1}^{dim} N^1\left(\frac{x_d - x_{i,d}}{h}\right)$$
 其中一维线性基函数（帽函数）为：
 $$N^1(\xi) = \begin{cases}
-1 - |\xi| &amp; \text{if } |\xi| &lt; 1 \
+1 - |\xi| &amp; \text{if } |\xi| &lt; 1 \\
 0 &amp; \text{otherwise}
 \end{cases}$$
 梯度计算：
 $$\frac{\partial N^1}{\partial \xi} = \begin{cases}
--\text{sign}(\xi) &amp; \text{if } |\xi| &lt; 1 \
+-\text{sign}(\xi) &amp; \text{if } |\xi| &lt; 1 \\
 0 &amp; \text{otherwise}
 \end{cases}$$
 优点：计算简单，有限支撑（2×2×2网格单元）
@@ -297,14 +297,14 @@ $$\frac{\partial N^1}{\partial \xi} = \begin{cases}
 </ol>
 <p>二次B样条提供 $C^1$ 连续性：
 $$N^2(\xi) = \begin{cases}
-\frac{3}{4} - \xi^2 &amp; \text{if } |\xi| &lt; \frac{1}{2} \
-\frac{1}{2}(\frac{3}{2} - |\xi|)^2 &amp; \text{if } \frac{1}{2} \leq |\xi| &lt; \frac{3}{2} \
+\frac{3}{4} - \xi^2 &amp; \text{if } |\xi| &lt; \frac{1}{2} \\
+\frac{1}{2}(\frac{3}{2} - |\xi|)^2 &amp; \text{if } \frac{1}{2} \leq |\xi| &lt; \frac{3}{2} \\
 0 &amp; \text{otherwise}
 \end{cases}$$
 梯度：
 $$\frac{\partial N^2}{\partial \xi} = \begin{cases}
--2\xi &amp; \text{if } |\xi| &lt; \frac{1}{2} \
-\text{sign}(\xi)(|\xi| - \frac{3}{2}) &amp; \text{if } \frac{1}{2} \leq |\xi| &lt; \frac{3}{2} \
+-2\xi &amp; \text{if } |\xi| &lt; \frac{1}{2} \\
+\text{sign}(\xi)(|\xi| - \frac{3}{2}) &amp; \text{if } \frac{1}{2} \leq |\xi| &lt; \frac{3}{2} \\
 0 &amp; \text{otherwise}
 \end{cases}$$
 支撑域：3×3×3网格单元
@@ -315,8 +315,8 @@ $$\frac{\partial N^2}{\partial \xi} = \begin{cases}
 </ol>
 <p>三次B样条提供 $C^2$ 连续性：
 $$N^3(\xi) = \begin{cases}
-\frac{1}{2}|\xi|^3 - \xi^2 + \frac{2}{3} &amp; \text{if } |\xi| &lt; 1 \
--\frac{1}{6}|\xi|^3 + \xi^2 - 2|\xi| + \frac{4}{3} &amp; \text{if } 1 \leq |\xi| &lt; 2 \
+\frac{1}{2}|\xi|^3 - \xi^2 + \frac{2}{3} &amp; \text{if } |\xi| &lt; 1 \\
+-\frac{1}{6}|\xi|^3 + \xi^2 - 2|\xi| + \frac{4}{3} &amp; \text{if } 1 \leq |\xi| &lt; 2 \\
 0 &amp; \text{otherwise}
 \end{cases}$$
 支撑域：4×4×4网格单元
@@ -513,11 +513,11 @@ $$\dot{\mathbf{q}}_i = -\frac{1}{\tau_i}\mathbf{q}_i + \frac{G_i}{\tau_i}\boldsy
 <p><strong>正交各向异性弹性</strong></p>
 <p>对于正交各向异性材料，弹性张量在材料主轴坐标系下具有特殊形式：
 $$\mathbb{C} = \begin{bmatrix}
-C_{1111} &amp; C_{1122} &amp; C_{1133} &amp; 0 &amp; 0 &amp; 0 \
-C_{1122} &amp; C_{2222} &amp; C_{2233} &amp; 0 &amp; 0 &amp; 0 \
-C_{1133} &amp; C_{2233} &amp; C_{3333} &amp; 0 &amp; 0 &amp; 0 \
-0 &amp; 0 &amp; 0 &amp; C_{2323} &amp; 0 &amp; 0 \
-0 &amp; 0 &amp; 0 &amp; 0 &amp; C_{1313} &amp; 0 \
+C_{1111} &amp; C_{1122} &amp; C_{1133} &amp; 0 &amp; 0 &amp; 0 \\
+C_{1122} &amp; C_{2222} &amp; C_{2233} &amp; 0 &amp; 0 &amp; 0 \\
+C_{1133} &amp; C_{2233} &amp; C_{3333} &amp; 0 &amp; 0 &amp; 0 \\
+0 &amp; 0 &amp; 0 &amp; C_{2323} &amp; 0 &amp; 0 \\
+0 &amp; 0 &amp; 0 &amp; 0 &amp; C_{1313} &amp; 0 \\
 0 &amp; 0 &amp; 0 &amp; 0 &amp; 0 &amp; C_{1212}
 \end{bmatrix}$$
 <strong>纤维增强材料</strong></p>
@@ -526,7 +526,7 @@ $$\Psi = \Psi_{matrix}(\mathbf{F}) + \sum_{i=1}^{N_f} \Psi_{fiber}^{(i)}(I_4^{(i
 其中 $I_4^{(i)} = \mathbf{a}_0^{(i)} \cdot (\mathbf{C} \mathbf{a}_0^{(i)})$ 是第 $i$ 个纤维方向的不变量。</p>
 <p>典型的纤维应变能函数：
 $$\Psi_{fiber}(I_4) = \begin{cases}
-\frac{k_1}{2k_2}[\exp(k_2(I_4-1)^2) - 1] &amp; \text{if } I_4 &gt; 1 \
+\frac{k_1}{2k_2}[\exp(k_2(I_4-1)^2) - 1] &amp; \text{if } I_4 &gt; 1 \\
 0 &amp; \text{if } I_4 \leq 1
 \end{cases}$$
 这确保纤维只在拉伸时承载。</p>
@@ -568,7 +568,7 @@ $$\mathbf{C}_p = \sum_i \mathbf{v}_i \otimes \nabla N_i(\mathbf{x}_p)$$
 <h3 id="732-mls-mpm">7.3.2 MLS-MPM的核心思想</h3>
 <p>MLS-MPM的关键创新是将APIC的仿射速度场推广到更一般的框架，并通过移动最小二乘（MLS）插值来构建局部速度场。</p>
 <p><strong>移动最小二乘插值</strong></p>
-<p>给定散布数据点 ${(\mathbf{x}_j, f_j)}$，MLS插值在点 $\mathbf{x}$ 处构建局部多项式近似：
+<p>给定散布数据点 $\{(\mathbf{x}_j, f_j)\}$，MLS插值在点 $\mathbf{x}$ 处构建局部多项式近似：
 $$f(\mathbf{x}) \approx \mathbf{p}^T(\mathbf{x})\mathbf{a}(\mathbf{x})$$
 其中 $\mathbf{p}(\mathbf{x})$ 是基函数向量（如 $[1, x, y, xy]^T$），$\mathbf{a}(\mathbf{x})$ 是系数向量，通过最小化加权误差获得：
 $$\mathbf{a}(\mathbf{x}) = \arg\min_{\mathbf{a}} \sum_j w_j(\mathbf{x})[f_j - \mathbf{p}^T(\mathbf{x}_j)\mathbf{a}]^2$$
@@ -820,7 +820,7 @@ $$\Gamma_l = \int_{\Omega} \gamma(\phi, \nabla\phi) d\Omega$$
 <li>
 <p><strong>等值面方法</strong>：
    使用等势集函数 $\psi$ 表示裂纹面：
-$$\Gamma = {\mathbf{x} : \psi(\mathbf{x}) = 0}$$</p>
+$$\Gamma = \{\mathbf{x} : \psi(\mathbf{x}) = 0\}$$</p>
 </li>
 </ol>
 <h3 id="745">7.4.5 高级断裂模型</h3>
@@ -833,8 +833,8 @@ $$\mathbf{t} = \mathbf{T}(\Delta)$$
 <li>
 <p><strong>线性软化</strong>：
 $$t_n = \begin{cases}
-   k\delta_n &amp; \text{if } \delta_n &lt; \delta_0 \
-   k\delta_0\frac{\delta_f - \delta_n}{\delta_f - \delta_0} &amp; \text{if } \delta_0 \leq \delta_n &lt; \delta_f \
+   k\delta_n &amp; \text{if } \delta_n &lt; \delta_0 \\
+   k\delta_0\frac{\delta_f - \delta_n}{\delta_f - \delta_0} &amp; \text{if } \delta_0 \leq \delta_n &lt; \delta_f \\
    0 &amp; \text{if } \delta_n \geq \delta_f
    \end{cases}$$</p>
 </li>

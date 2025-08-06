@@ -14,14 +14,14 @@
                 inlineMath: [['$', '$']],
                 displayMath: [['$$', '$$']],
                 processEscapes: false,
-                packages: {'[+]': ['noerrors']}
+                packages: {'[+]': ['noerrors', 'ams']}
             },
             options: {
                 ignoreHtmlClass: 'tex2jax_ignore',
                 processHtmlClass: 'tex2jax_process'
             },
             loader: {
-                load: ['[tex]/noerrors']
+                load: ['[tex]/noerrors', '[tex]/ams']
             }
         };
     </script>
@@ -81,8 +81,8 @@
 <ol>
 <li>
 <p><strong>离散化策略</strong>：
-   - 拉格朗日：直接离散粒子位置 $\mathbf{q} = {\mathbf{x}_i}$
-   - 欧拉：离散速度场 $\mathbf{q} = {\mathbf{u}_{ijk}}$
+   - 拉格朗日：直接离散粒子位置 $\mathbf{q} = \{\mathbf{x}_i\}$
+   - 欧拉：离散速度场 $\mathbf{q} = \{\mathbf{u}_{ijk}\}$
    - 混合：同时离散两者</p>
 </li>
 <li>
@@ -165,7 +165,7 @@
 <li>
 <p><strong>辛积分器</strong>（Symplectic Euler）：
 $$\begin{aligned}
-   \mathbf{v}^{n+1} &amp;= \mathbf{v}^n + \Delta t \mathbf{M}^{-1}\mathbf{f}(\mathbf{x}^n) \
+   \mathbf{v}^{n+1} &amp;= \mathbf{v}^n + \Delta t \mathbf{M}^{-1}\mathbf{f}(\mathbf{x}^n) \\
    \mathbf{x}^{n+1} &amp;= \mathbf{x}^n + \Delta t \mathbf{v}^{n+1}
    \end{aligned}$$</p>
 </li>
@@ -294,7 +294,7 @@ $$\frac{l_{micro}}{l_{macro}} \ll 1, \quad \frac{t_{micro}}{t_{macro}} \ll 1$$
 <li>
 <p><strong>多重时间步长积分</strong>（Multiple Time Stepping）：
 $$\begin{aligned}
-   \mathbf{x}_{slow}^{n+1} &amp;= \mathbf{x}_{slow}^n + \Delta t_{slow} \mathbf{v}_{slow}^n \
+   \mathbf{x}_{slow}^{n+1} &amp;= \mathbf{x}_{slow}^n + \Delta t_{slow} \mathbf{v}_{slow}^n \\
    \mathbf{x}_{fast}^{m+1} &amp;= \mathbf{x}_{fast}^m + \Delta t_{fast} \mathbf{v}_{fast}^m
    \end{aligned}$$
 其中$\Delta t_{slow} = N \cdot \Delta t_{fast}$，$N$是整数比例。</p>
@@ -465,7 +465,7 @@ $$\psi_\theta(\mathbf{F}) \geq c_1|\mathbf{F}|^p - c_2, \quad p &gt; 1$$
 </ol>
 <p>自编码器架构：
 $$\begin{aligned}
-\text{编码器}: &amp; \quad \mathbf{q} = \mathcal{E}_\phi(\mathbf{u}) \
+\text{编码器}: &amp; \quad \mathbf{q} = \mathcal{E}_\phi(\mathbf{u}) \\
 \text{解码器}: &amp; \quad \mathbf{u} = \mathcal{D}_\psi(\mathbf{q})
 \end{aligned}$$
 动力学在潜空间演化：
@@ -866,7 +866,7 @@ $$-\mathbf{M}\ddot{\boldsymbol{\lambda}} = \frac{\partial \mathbf{f}}{\partial \
 <ul>
 <li>原因：长时间模拟中，早期参数的影响被衰减</li>
 <li>解决：
-  1. 多个中间时刻的损失：$\mathcal{L} = \sum_{t \in {0.2, 0.4, 0.6, 0.8, 1.0}} \mathcal{L}_t$
+  1. 多个中间时刻的损失：$\mathcal{L} = \sum_{t \in \{0.2, 0.4, 0.6, 0.8, 1.0\}} \mathcal{L}_t$
   2. 使用残差连接：$\mathbf{x}_{t+1} = \mathbf{x}_t + \Delta t \mathbf{v}_t$</li>
 </ul>
 <p><strong>梯度爆炸</strong>：</p>

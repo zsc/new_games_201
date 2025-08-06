@@ -14,14 +14,14 @@
                 inlineMath: [['$', '$']],
                 displayMath: [['$$', '$$']],
                 processEscapes: false,
-                packages: {'[+]': ['noerrors']}
+                packages: {'[+]': ['noerrors', 'ams']}
             },
             options: {
                 ignoreHtmlClass: 'tex2jax_ignore',
                 processHtmlClass: 'tex2jax_process'
             },
             loader: {
-                load: ['[tex]/noerrors']
+                load: ['[tex]/noerrors', '[tex]/ams']
             }
         };
     </script>
@@ -181,7 +181,7 @@ $$|f_p^{round-trip} - f_p| = O(h^{k+1})$$
 </ol>
 <p>一维线性核定义：
 $$w(x) = \begin{cases}
-1 - |x|/h &amp; |x| &lt; h \
+1 - |x|/h &amp; |x| &lt; h \\
 0 &amp; \text{otherwise}
 \end{cases}$$
 在3D中，通过张量积构造：
@@ -195,8 +195,8 @@ $$W(\mathbf{x}) = w(x) \cdot w(y) \cdot w(z)$$
 </ul>
 <p><strong>导数计算：</strong>
 $$\frac{\partial w}{\partial x} = \begin{cases}
--1/h &amp; 0 &lt; x &lt; h \
-1/h &amp; -h &lt; x &lt; 0 \
+-1/h &amp; 0 &lt; x &lt; h \\
+1/h &amp; -h &lt; x &lt; 0 \\
 0 &amp; \text{otherwise}
 \end{cases}$$</p>
 <ol start="2">
@@ -204,8 +204,8 @@ $$\frac{\partial w}{\partial x} = \begin{cases}
 </ol>
 <p>构造基于卷积：$w_2(x) = w_0(x) * w_0(x) * w_0(x)$，其中 $w_0$ 是矩形函数。
 $$w(x) = \begin{cases}
-\frac{3}{4} - \left(\frac{|x|}{h}\right)^2 &amp; |x| &lt; 0.5h \
-\frac{1}{2}\left(\frac{3}{2} - \frac{|x|}{h}\right)^2 &amp; 0.5h \leq |x| &lt; 1.5h \
+\frac{3}{4} - \left(\frac{|x|}{h}\right)^2 &amp; |x| &lt; 0.5h \\
+\frac{1}{2}\left(\frac{3}{2} - \frac{|x|}{h}\right)^2 &amp; 0.5h \leq |x| &lt; 1.5h \\
 0 &amp; \text{otherwise}
 \end{cases}$$
 <strong>数学性质：</strong></p>
@@ -217,14 +217,14 @@ $$w(x) = \begin{cases}
 </ul>
 <p><strong>导数和二阶导数：</strong>
 $$w'(x) = \begin{cases}
--\frac{2x}{h^2} &amp; |x| &lt; 0.5h \
+-\frac{2x}{h^2} &amp; |x| &lt; 0.5h \\
 -\frac{\text{sign}(x)}{h}\left(\frac{3}{2} - \frac{|x|}{h}\right) &amp; 0.5h \leq |x| &lt; 1.5h
 \end{cases}$$</p>
 <ol start="3">
 <li><strong>三次B样条核</strong>
 $$w(x) = \begin{cases}
-\frac{1}{2}\left(\frac{|x|}{h}\right)^3 - \left(\frac{|x|}{h}\right)^2 + \frac{2}{3} &amp; |x| &lt; h \
-\frac{1}{6}\left(2-\frac{|x|}{h}\right)^3 &amp; h \leq |x| &lt; 2h \
+\frac{1}{2}\left(\frac{|x|}{h}\right)^3 - \left(\frac{|x|}{h}\right)^2 + \frac{2}{3} &amp; |x| &lt; h \\
+\frac{1}{6}\left(2-\frac{|x|}{h}\right)^3 &amp; h \leq |x| &lt; 2h \\
 0 &amp; \text{otherwise}
 \end{cases}$$
 <strong>数学性质：</strong></li>
@@ -286,7 +286,7 @@ $$\nabla W_{ip} = \left(\frac{\partial w}{\partial x}\bigg|_{x_i-x_p} w(y_i-y_p)
 $$\mathbf{P}_{grid} = \sum_i m_i \mathbf{v}_i = \sum_p m_p \mathbf{v}_p \sum_i W_{ip} = \sum_p m_p \mathbf{v}_p = \mathbf{P}_{particle}$$
 这里利用了插值权重的归一性：$\sum_i W_{ip} = 1$。</p>
 <p>守恒性的严格证明需要考虑离散化误差。定义动量传输算子 $\mathcal{T}$：
-$$\mathcal{T}: {m_p, \mathbf{v}_p, \mathbf{x}_p} \rightarrow {m_i, \mathbf{v}_i}$$
+$$\mathcal{T}: \{m_p, \mathbf{v}_p, \mathbf{x}_p\} \rightarrow \{m_i, \mathbf{v}_i\}$$
 算子的线性性保证：
 $$\mathcal{T}(\alpha \mathbf{v}_1 + \beta \mathbf{v}_2) = \alpha \mathcal{T}(\mathbf{v}_1) + \beta \mathcal{T}(\mathbf{v}_2)$$</p>
 <ol start="2">
@@ -729,7 +729,7 @@ $$\mathbf{a}_p = -\frac{1}{\rho_p} \sum_i (\nabla p)_i W_{ip}$$</p>
 </ol>
 <p>结合粒子和等势面方法：
 $$\phi(\mathbf{x}) = \begin{cases}
-\text{min}_p(|\mathbf{x} - \mathbf{x}_p| - r_p) &amp; \text{near particles} \
+\text{min}_p(|\mathbf{x} - \mathbf{x}_p| - r_p) &amp; \text{near particles} \\
 \phi_{grid}(\mathbf{x}) &amp; \text{otherwise}
 \end{cases}$$</p>
 <ol start="2">
@@ -827,7 +827,7 @@ $$\frac{d\mathbf{P}}{dt} = \sum_i \mathbf{F}_i^{ext} + \sum_{i,j} \mathbf{F}_{ij
 <li><strong>能量演化方程</strong></li>
 </ol>
 <p>总能量包括动能和势能：
-$$E = \sum_p \frac{1}{2} m_p |\mathbf{v}_p|^2 + U({\mathbf{x}_p})$$
+$$E = \sum_p \frac{1}{2} m_p |\mathbf{v}_p|^2 + U(\{\mathbf{x}_p\})$$
 离散系统的能量变化：
 $$\Delta E = -\Delta t \sum_p \mathbf{v}_p \cdot \nabla U - \epsilon_{num}$$</p>
 <ol start="2">
