@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>第7章：混合欧拉-拉格朗日视角（下）</title>
+    <link rel="stylesheet" href="./assets/style.css">
+    <link rel="stylesheet" href="./assets/highlight.css">
+    <script src="./assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <ul class="nav-list"><li class=""><a href="./index.html">高级物理引擎编程教程</a></li><li class=""><a href="./chapter1.html">第1章：导论与Taichi编程基础</a></li><li class=""><a href="./chapter2.html">第2章：拉格朗日视角（上）</a></li><li class=""><a href="./chapter3.html">第3章：拉格朗日视角（下）</a></li><li class=""><a href="./chapter4.html">第4章：欧拉视角（上）</a></li><li class=""><a href="./chapter5.html">第5章：欧拉视角（下）与大规模渲染</a></li><li class=""><a href="./chapter6.html">第6章：混合欧拉-拉格朗日视角（上）</a></li><li class="active"><a href="./chapter7.html">第7章：混合欧拉-拉格朗日视角（下）</a></li><li class=""><a href="./chapter8.html">第8章：高性能物理引擎</a></li><li class=""><a href="./chapter9.html">第9章：稀疏数据结构与可微编程</a></li><li class=""><a href="./chapter10.html">第10章：总结与未来方向</a></li><li class=""><a href="./CLAUDE.html">Untitled</a></li><li class=""><a href="./old.html">Untitled</a></li></ul>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="7-">第7章：混合欧拉-拉格朗日视角（下）</h1>
+<p>本章深入探讨物质点法（Material Point Method, MPM）——一种强大的混合欧拉-拉格朗日方法，它结合了拉格朗日粒子的灵活性和欧拉网格的计算效率。我们将从MPM的理论基础出发，详细分析各种本构模型，深入理解MLS-MPM算法的数学原理，并探索数值断裂和连续介质伤害力学在MPM框架下的实现。通过本章的学习，你将掌握模拟复杂材料行为所需的核心技术，包括弹塑性变形、大变形、断裂等现象的数值方法。</p>
+<h2 id="71-mpm">7.1 物质点法（MPM）理论基础</h2>
+<p>物质点法最初由Sulsky等人于1994年提出，作为粒子元胞法（PIC）在固体力学中的扩展。MPM的核心思想是使用拉格朗日粒子携带材料信息，同时利用背景欧拉网格进行动量方程求解，从而避免了纯拉格朗日方法中的网格畸变问题，同时保持了材料历史信息的准确追踪。</p>
+<h3 id="711-picmpm">7.1.1 从PIC到MPM的演化</h3>
+<p>粒子元胞法（PIC）最初由Harlow和Welch于1965年提出用于流体模拟，其基本思想是将连续介质离散为拉格朗日粒子，在固定的欧拉网格上求解动量方程。这种混合方法结合了两种视角的优势：粒子追踪材料历史，网格提供高效的空间导数计算。MPM继承了PIC的核心框架，但做出了关键改进：</p>
+<ol>
+<li>
+<p><strong>材料点概念</strong>：MPM中的粒子不仅携带质量和动量，还携带完整的材料状态信息，包括：
+   - 变形梯度 $\mathbf{F}_p$ - 描述局部变形状态
+   - 应力张量 $\boldsymbol{\sigma}_p$ - 当前应力状态
+   - 材料参数（如杨氏模量 $E$、泊松比 $\nu$、密度 $\rho_0$ 等）
+   - 塑性应变 $\boldsymbol{\epsilon}^p_p$ 等历史变量
+   - 损伤变量 $d_p$ 或其他内部状态变量</p>
+</li>
+<li>
+<p><strong>本构模型集成</strong>：MPM可以自然地集成各种复杂的本构模型，这是PIC难以实现的。通过在每个材料点上独立计算应力更新，MPM能够模拟：
+   - 弹塑性材料（金属、土壤）
+   - 粘弹性材料（聚合物、生物组织）
+   - 损伤和断裂（脆性破坏、韧性断裂）
+   - 各向异性材料（纤维增强复合材料、晶体）
+   - 多相材料（饱和土、泡沫材料）</p>
+</li>
+<li>
+<p><strong>守恒性质</strong>：MPM在离散层面严格保证质量守恒，并在适当的时间积分格式下保证动量守恒。能量守恒虽然不是严格满足的，但可以通过改进的传输算法显著改善：
+   - 传统MPM：存在显著的数值耗散
+   - FLIP（Fluid Implicit Particles）：减少耗散但可能引入噪声
+   - APIC（Affine PIC）：改善角动量守恒
+   - MLS-MPM：进一步提高守恒性和稳定性</p>
+</li>
+</ol>
+<p><strong>PIC与MPM的关键区别</strong></p>
+<p>虽然MPM脱胎于PIC，但两者在应用领域和技术细节上存在重要差异：</p>
+<p>| 特性 | PIC | MPM |</p>
+<table>
+<thead>
+<tr>
+<th>特性</th>
+<th>PIC</th>
+<th>MPM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>主要应用</td>
+<td>流体（等离子体、可压缩流）</td>
+<td>固体、流固耦合</td>
+</tr>
+<tr>
+<td>材料历史</td>
+<td>仅追踪位置和速度</td>
+<td>完整的变形历史</td>
+</tr>
+<tr>
+<td>应力计算</td>
+<td>通常基于压力</td>
+<td>完整的应力张量</td>
+</tr>
+<tr>
+<td>网格使用</td>
+<td>每步重新初始化</td>
+<td>可能保留部分信息</td>
+</tr>
+<tr>
+<td>边界处理</td>
+<td>相对简单</td>
+<td>需要特殊处理</td>
+</tr>
+</tbody>
+</table>
+<h3 id="712">7.1.2 连续介质力学回顾</h3>
+<p>在深入MPM的数学框架之前，我们需要回顾连续介质力学的基本概念。这些概念构成了MPM理论的基础。</p>
+<p><strong>运动学描述</strong></p>
+<p>考虑一个连续体在参考构型 $\Omega_0$（$t=0$ 时的初始构型）和当前构型 $\Omega_t$（$t$ 时刻的变形构型）之间的运动。材料点的运动由映射 $\boldsymbol{\phi}: \Omega_0 \times [0,T] \rightarrow \mathbb{R}^d$ 描述：</p>
+<p>$$\mathbf{x} = \boldsymbol{\phi}(\mathbf{X}, t)$$
+其中 $\mathbf{X} \in \Omega_0$ 是材料坐标（拉格朗日坐标），$\mathbf{x} \in \Omega_t$ 是空间坐标（欧拉坐标）。</p>
+<p>变形梯度张量 $\mathbf{F}$ 是运动学的核心量，定义为：
+$$\mathbf{F} = \frac{\partial \mathbf{x}}{\partial \mathbf{X}} = \nabla_{\mathbf{X}} \boldsymbol{\phi}$$
+在分量形式下：
+$$F_{ij} = \frac{\partial x_i}{\partial X_j}$$
+变形梯度包含了局部变形的完整信息：</p>
+<ul>
+<li>体积变化：$J = \det(\mathbf{F})$ （雅可比行列式）</li>
+<li>局部旋转和拉伸：通过极分解 $\mathbf{F} = \mathbf{R}\mathbf{U} = \mathbf{V}\mathbf{R}$</li>
+<li>主拉伸：$\mathbf{U}$ 或 $\mathbf{V}$ 的特征值</li>
+</ul>
+<p>速度场和加速度场分别定义为：
+$$\mathbf{v}(\mathbf{X}, t) = \frac{\partial \boldsymbol{\phi}}{\partial t}\bigg|_{\mathbf{X}}, \quad \mathbf{a}(\mathbf{X}, t) = \frac{\partial^2 \boldsymbol{\phi}}{\partial t^2}\bigg|_{\mathbf{X}}$$
+速度梯度张量 $\mathbf{L}$ 在空间描述下定义为：
+$$\mathbf{L} = \nabla_{\mathbf{x}} \mathbf{v} = \dot{\mathbf{F}}\mathbf{F}^{-1}$$
+它可以分解为对称和反对称部分：
+$$\mathbf{L} = \mathbf{D} + \mathbf{W}$$
+其中 $\mathbf{D} = \frac{1}{2}(\mathbf{L} + \mathbf{L}^T)$ 是变形率张量，$\mathbf{W} = \frac{1}{2}(\mathbf{L} - \mathbf{L}^T)$ 是自旋张量。</p>
+<p><strong>守恒方程</strong></p>
+<p>连续介质的运动由以下守恒方程控制：</p>
+<ol>
+<li><strong>质量守恒</strong>（连续性方程）：</li>
+</ol>
+<p>欧拉描述（空间形式）：
+$$\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{v}) = 0$$
+或等价地：
+$$\frac{D\rho}{Dt} + \rho \nabla \cdot \mathbf{v} = 0$$
+拉格朗日描述（材料形式）：
+$$\rho J = \rho_0$$
+其中 $J = \det(\mathbf{F})$ 是雅可比行列式，表示体积比。这个关系表明材料点的质量在变形过程中保持不变。</p>
+<ol start="2">
+<li><strong>动量守恒</strong>（运动方程）：</li>
+</ol>
+<p>空间形式（使用柯西应力）：
+$$\rho \frac{D\mathbf{v}}{Dt} = \nabla \cdot \boldsymbol{\sigma} + \rho \mathbf{b}$$
+材料形式（使用第一Piola-Kirchhoff应力）：
+$$\rho_0 \frac{\partial^2 \boldsymbol{\phi}}{\partial t^2} = \nabla_{\mathbf{X}} \cdot \mathbf{P} + \rho_0 \mathbf{b}_0$$
+其中：</p>
+<ul>
+<li>$\boldsymbol{\sigma}$ 是柯西应力张量（真实应力）</li>
+<li>$\mathbf{P} = J\boldsymbol{\sigma}\mathbf{F}^{-T}$ 是第一Piola-Kirchhoff应力</li>
+<li>$\mathbf{b}$ 是当前构型下的体力密度</li>
+<li>$\frac{D}{Dt} = \frac{\partial}{\partial t} + \mathbf{v} \cdot \nabla$ 是材料导数</li>
+</ul>
+<ol start="3">
+<li><strong>角动量守恒</strong>：</li>
+</ol>
+<p>要求柯西应力张量的对称性：
+$$\boldsymbol{\sigma} = \boldsymbol{\sigma}^T$$
+这在存在体力偶或极性材料时需要修正。</p>
+<ol start="4">
+<li><strong>能量守恒</strong>（第一定律）：
+$$\rho \frac{De}{Dt} = \boldsymbol{\sigma} : \mathbf{d} - \nabla \cdot \mathbf{q} + \rho r$$
+其中：</li>
+</ol>
+<ul>
+<li>$e$ 是比内能</li>
+<li>$\mathbf{d} = \text{sym}(\mathbf{L})$ 是变形率张量</li>
+<li>$\boldsymbol{\sigma} : \mathbf{d}$ 是应力功率</li>
+<li>$\mathbf{q}$ 是热流向量</li>
+<li>$r$ 是单位质量的热源</li>
+</ul>
+<p><strong>应力度量与客观性</strong></p>
+<p>不同的应力度量在MPM中都有应用：</p>
+<ol>
+<li><strong>柯西应力</strong> $\boldsymbol{\sigma}$：当前构型上的真实应力</li>
+<li><strong>第一Piola-Kirchhoff应力</strong> $\mathbf{P} = J\boldsymbol{\sigma}\mathbf{F}^{-T}$：功共轭于 $\mathbf{F}$</li>
+<li><strong>第二Piola-Kirchhoff应力</strong> $\mathbf{S} = \mathbf{F}^{-1}\mathbf{P} = J\mathbf{F}^{-1}\boldsymbol{\sigma}\mathbf{F}^{-T}$：材料描述</li>
+<li><strong>Kirchhoff应力</strong> $\boldsymbol{\tau} = J\boldsymbol{\sigma}$：在近似不可压缩材料中有用</li>
+</ol>
+<p>客观性要求：本构关系必须满足框架无关性（frame indifference），即在刚体运动下保持不变。</p>
+<h3 id="713-mpm">7.1.3 MPM的数学框架</h3>
+<p>MPM的数学框架建立在弱形式（weak form）的基础上，这是有限元方法的核心思想。弱形式避免了对解的二阶导数要求，使得数值方法更加稳定和灵活。</p>
+<p><strong>从强形式到弱形式</strong></p>
+<p>动量守恒的强形式为：
+$$\rho \mathbf{a} = \nabla \cdot \boldsymbol{\sigma} + \rho \mathbf{b} \quad \text{in } \Omega$$
+边界条件：</p>
+<ul>
+<li>Dirichlet边界条件：$\mathbf{u} = \bar{\mathbf{u}}$ on $\Gamma_u$</li>
+<li>Neumann边界条件：$\boldsymbol{\sigma} \cdot \mathbf{n} = \mathbf{t}$ on $\Gamma_t$</li>
+</ul>
+<p>通过乘以试函数 $\mathbf{w}$（满足 $\mathbf{w} = \mathbf{0}$ on $\Gamma_u$）并在域上积分，应用分部积分和散度定理，得到弱形式：
+$$\int_{\Omega} \rho \mathbf{a} \cdot \mathbf{w} \, d\Omega = -\int_{\Omega} \boldsymbol{\sigma} : \nabla \mathbf{w} \, d\Omega + \int_{\Omega} \rho \mathbf{b} \cdot \mathbf{w} \, d\Omega + \int_{\Gamma_t} \mathbf{t} \cdot \mathbf{w} \, d\Gamma$$
+这个弱形式是MPM的出发点，其优势在于：</p>
+<ul>
+<li>降低对解的光滑性要求</li>
+<li>自然处理Neumann边界条件</li>
+<li>保证离散系统的对称性（对于自伴随问题）</li>
+</ul>
+<p><strong>MPM离散化策略</strong></p>
+<p>MPM采用独特的双重离散化策略：</p>
+<ol>
+<li>
+<p><strong>材料点（拉格朗日离散）</strong>：将连续体离散为 $N_p$ 个材料点，每个材料点 $p$ 携带：
+   - 质量 $m_p = \rho_0 V_p^0$（保持不变）
+   - 初始体积 $V_p^0$，当前体积 $V_p = J_p V_p^0$
+   - 位置 $\mathbf{x}_p(t)$
+   - 速度 $\mathbf{v}_p(t)$
+   - 变形梯度 $\mathbf{F}_p(t)$
+   - 柯西应力 $\boldsymbol{\sigma}_p(t)$
+   - 内部状态变量（如塑性应变、损伤等）</p>
+</li>
+<li>
+<p><strong>背景网格（欧拉离散）</strong>：使用固定的背景网格进行空间导数计算和动量方程求解。网格节点 $i$ 具有：
+   - 位置 $\mathbf{x}_i$（固定）
+   - 形函数 $N_i(\mathbf{x})$
+   - 临时存储的质量、动量、内力等</p>
+</li>
+</ol>
+<p><strong>离散化的数学表达</strong></p>
+<p>将连续场用材料点近似：
+$$\rho(\mathbf{x}, t) \approx \sum_p m_p \delta(\mathbf{x} - \mathbf{x}_p(t))$$
+$$\mathbf{v}(\mathbf{x}, t) \approx \sum_p \mathbf{v}_p(t) \frac{m_p}{\rho(\mathbf{x}, t)} \delta(\mathbf{x} - \mathbf{x}_p(t))$$
+<strong>粒子到网格的映射（P2G）</strong></p>
+<p>网格节点的质量通过粒子质量的加权和计算：
+$$m_i = \sum_p m_p N_i(\mathbf{x}_p)$$
+网格节点的动量通过粒子动量的加权和计算：
+$$(m\mathbf{v})_i = \sum_p m_p \mathbf{v}_p N_i(\mathbf{x}_p)$$
+网格节点的速度：
+$$\mathbf{v}_i = \frac{(m\mathbf{v})_i}{m_i}$$
+网格节点的内力由应力散度的离散形式给出：
+$$\mathbf{f}_i^{int} = -\sum_p V_p \boldsymbol{\sigma}_p \nabla N_i(\mathbf{x}_p)$$
+这个公式的推导来自于弱形式中的应力项：
+$$-\int_{\Omega} \boldsymbol{\sigma} : \nabla \mathbf{w} \, d\Omega \approx -\sum_p V_p \boldsymbol{\sigma}_p : \nabla \mathbf{w}(\mathbf{x}_p)$$
+选择 $\mathbf{w} = N_i \mathbf{e}_j$（其中 $\mathbf{e}_j$ 是单位向量），得到节点力的第 $j$ 分量。</p>
+<p><strong>网格更新</strong></p>
+<p>在网格上求解离散化的动量方程：
+$$m_i \mathbf{a}_i = \mathbf{f}_i^{int} + \mathbf{f}_i^{ext}$$
+其中外力可能包括：</p>
+<ul>
+<li>体力：$\mathbf{f}_i^{body} = \sum_p m_p \mathbf{b} N_i(\mathbf{x}_p)$</li>
+<li>边界牵引力：通过边界积分计算</li>
+</ul>
+<p>时间积分方案的选择：</p>
+<ol>
+<li>
+<p><strong>显式积分</strong>（常用于动态问题）：
+$$\mathbf{v}_i^{n+1} = \mathbf{v}_i^n + \Delta t \mathbf{a}_i^n$$
+CFL稳定性条件：$\Delta t \leq \alpha \frac{h}{c}$，其中 $c = \sqrt{K/\rho}$ 是声速</p>
+</li>
+<li>
+<p><strong>隐式积分</strong>（用于准静态或刚性问题）：
+   需要求解非线性系统，通常采用Newton-Raphson迭代</p>
+</li>
+</ol>
+<p><strong>网格到粒子的映射（G2P）</strong></p>
+<p>粒子速度通过网格速度插值更新：
+$$\mathbf{v}_p^{n+1} = \sum_i \mathbf{v}_i^{n+1} N_i(\mathbf{x}_p^n)$$
+粒子位置更新：
+$$\mathbf{x}_p^{n+1} = \mathbf{x}_p^n + \Delta t \mathbf{v}_p^{n+1}$$
+变形梯度更新（关键步骤）：
+$$\mathbf{F}_p^{n+1} = \left(\mathbf{I} + \Delta t \sum_i \mathbf{v}_i^{n+1} \otimes \nabla N_i(\mathbf{x}_p^n)\right) \mathbf{F}_p^n$$
+这个更新公式来自于速度梯度的定义：
+$$\mathbf{L} = \nabla \mathbf{v} = \dot{\mathbf{F}}\mathbf{F}^{-1}$$
+离散化后：
+$$\frac{\mathbf{F}^{n+1} - \mathbf{F}^n}{\Delta t} \approx \mathbf{L}^{n+1} \mathbf{F}^n$$</p>
+<h3 id="714">7.1.4 离散化与权重函数</h3>
+<p>权重函数（形函数）的选择对MPM的精度、稳定性和计算效率至关重要。不同的权重函数在精度和计算成本之间提供不同的权衡。</p>
+<ol>
+<li><strong>线性插值函数（Tent Function）</strong></li>
+</ol>
+<p>对于规则的笛卡尔网格，多维线性插值函数通过张量积构造：
+$$N_i(\mathbf{x}) = \prod_{d=1}^{dim} N^1\left(\frac{x_d - x_{i,d}}{h}\right)$$
+其中一维线性基函数（帽函数）为：
+$$N^1(\xi) = \begin{cases}
+1 - |\xi| &amp; \text{if } |\xi| &lt; 1 \
+0 &amp; \text{otherwise}
+\end{cases}$$
+梯度计算：
+$$\frac{\partial N^1}{\partial \xi} = \begin{cases}
+-\text{sign}(\xi) &amp; \text{if } |\xi| &lt; 1 \
+0 &amp; \text{otherwise}
+\end{cases}$$
+优点：计算简单，有限支撑（2×2×2网格单元）
+缺点：$C^0$ 连续，梯度不连续可能导致网格交叉误差（grid crossing error）</p>
+<ol start="2">
+<li><strong>二次B样条</strong></li>
+</ol>
+<p>二次B样条提供 $C^1$ 连续性：
+$$N^2(\xi) = \begin{cases}
+\frac{3}{4} - \xi^2 &amp; \text{if } |\xi| &lt; \frac{1}{2} \
+\frac{1}{2}(\frac{3}{2} - |\xi|)^2 &amp; \text{if } \frac{1}{2} \leq |\xi| &lt; \frac{3}{2} \
+0 &amp; \text{otherwise}
+\end{cases}$$
+梯度：
+$$\frac{\partial N^2}{\partial \xi} = \begin{cases}
+-2\xi &amp; \text{if } |\xi| &lt; \frac{1}{2} \
+\text{sign}(\xi)(|\xi| - \frac{3}{2}) &amp; \text{if } \frac{1}{2} \leq |\xi| &lt; \frac{3}{2} \
+0 &amp; \text{otherwise}
+\end{cases}$$
+支撑域：3×3×3网格单元
+优点：梯度连续，减少网格交叉误差
+缺点：计算成本略高，支撑域更大</p>
+<ol start="3">
+<li><strong>三次B样条</strong></li>
+</ol>
+<p>三次B样条提供 $C^2$ 连续性：
+$$N^3(\xi) = \begin{cases}
+\frac{1}{2}|\xi|^3 - \xi^2 + \frac{2}{3} &amp; \text{if } |\xi| &lt; 1 \
+-\frac{1}{6}|\xi|^3 + \xi^2 - 2|\xi| + \frac{4}{3} &amp; \text{if } 1 \leq |\xi| &lt; 2 \
+0 &amp; \text{otherwise}
+\end{cases}$$
+支撑域：4×4×4网格单元
+优点：高阶连续性，数值性质优良
+缺点：计算成本最高，支撑域最大</p>
+<ol start="4">
+<li><strong>GIMP（Generalized Interpolation Material Point）</strong></li>
+</ol>
+<p>GIMP方法考虑粒子的有限尺寸，使用粒子特征函数 $\chi_p$ 与网格形函数的卷积：
+$$S_{ip}(\mathbf{x}_p) = \int_{\Omega_p} \chi_p(\mathbf{x}) N_i(\mathbf{x}) d\mathbf{x}$$
+对于矩形粒子域，可以解析计算。GIMP提高了大变形下的稳定性。</p>
+<p><strong>权重函数的性质要求</strong></p>
+<p>理想的权重函数应满足以下性质：</p>
+<ol>
+<li>
+<p><strong>分片常数性质（Partition of Unity）</strong>：
+$$\sum_i N_i(\mathbf{x}) = 1 \quad \forall \mathbf{x}$$
+保证常应力/应变状态的精确表示</p>
+</li>
+<li>
+<p><strong>有限支撑（Compact Support）</strong>：
+   权重函数只在有限区域内非零，保证计算效率</p>
+</li>
+<li>
+<p><strong>连续性要求</strong>：
+   - 至少 $C^0$ 连续（位移连续）
+   - $C^1$ 连续更优（应变连续）
+   - 更高阶连续性改善数值性质</p>
+</li>
+<li>
+<p><strong>对称性</strong>：
+$$N(\xi) = N(-\xi)$$
+保证动量守恒</p>
+</li>
+<li>
+<p><strong>非负性</strong>：
+$$N_i(\mathbf{x}) \geq 0$$
+避免非物理的负质量</p>
+</li>
+<li>
+<p><strong>插值性质</strong>（对于某些方法）：
+$$N_i(\mathbf{x}_j) = \delta_{ij}$$
+在节点处精确插值</p>
+</li>
+</ol>
+<p><strong>权重函数的选择策略</strong></p>
+<ul>
+<li><strong>动态问题</strong>：线性插值通常足够，计算效率高</li>
+<li><strong>大变形问题</strong>：二次或三次B样条，减少数值误差</li>
+<li><strong>断裂问题</strong>：GIMP或自适应方法，处理粒子分离</li>
+<li><strong>准静态问题</strong>：高阶B样条，提高精度</li>
+</ul>
+<h2 id="72">7.2 本构模型与材料行为</h2>
+<p>本构模型（constitutive model）描述了应力与应变之间的关系，是材料力学行为的数学表征。在MPM框架中，本构模型在每个材料点上独立计算，这使得MPM能够自然地处理材料非均匀性、历史相关性和多相材料的耦合。本节将详细介绍各种常用本构模型的数学原理和实现细节。</p>
+<h3 id="721">7.2.1 弹性本构模型</h3>
+<p>弹性材料的应力-应变关系是可逆的，不依赖于加载历史。卸载后材料能完全恢复原形，不产生永久变形。我们从最基本的超弹性模型开始。</p>
+<p><strong>超弹性模型的基本原理</strong></p>
+<p>超弹性（hyperelastic）材料的应力由存储的弹性能量决定。定义应变能密度函数（Helmholtz自由能）$\Psi(\mathbf{F})$，应力通过能量对变形的导数得到：
+$$\mathbf{P} = \frac{\partial \Psi}{\partial \mathbf{F}}$$
+其中 $\mathbf{P}$ 是第一Piola-Kirchhoff应力，功共轭于变形梯度。</p>
+<p>其他应力度量的计算：</p>
+<ul>
+<li>柯西应力：$\boldsymbol{\sigma} = \frac{1}{J} \mathbf{P} \mathbf{F}^T = \frac{1}{J} \frac{\partial \Psi}{\partial \mathbf{F}} \mathbf{F}^T$</li>
+<li>第二Piola-Kirchhoff应力：$\mathbf{S} = \mathbf{F}^{-1}\mathbf{P} = 2\frac{\partial \Psi}{\partial \mathbf{C}}$</li>
+<li>Kirchhoff应力：$\boldsymbol{\tau} = J\boldsymbol{\sigma} = \mathbf{P}\mathbf{F}^T$</li>
+</ul>
+<p>为保证客观性，应变能密度函数必须仅依赖于变形不变量。对于各向同性材料，$\Psi$ 只能是以下不变量的函数：</p>
+<ul>
+<li>$I_1 = \text{tr}(\mathbf{C}) = \text{tr}(\mathbf{F}^T\mathbf{F})$</li>
+<li>$I_2 = \frac{1}{2}[(\text{tr}(\mathbf{C}))^2 - \text{tr}(\mathbf{C}^2)]$</li>
+<li>$I_3 = \det(\mathbf{C}) = J^2$</li>
+</ul>
+<p>其中 $\mathbf{C} = \mathbf{F}^T\mathbf{F}$ 是右柯西-格林变形张量。</p>
+<p><strong>Neo-Hookean模型</strong></p>
+<p>Neo-Hookean模型是最简单且广泛使用的超弹性模型，适用于橡胶类材料的大变形：
+$$\Psi(\mathbf{F}) = \frac{\mu}{2}(\mathrm{tr}(\mathbf{F}^T\mathbf{F}) - d) - \mu \ln J + \frac{\lambda}{2}(\ln J)^2$$
+其中：</p>
+<ul>
+<li>$\mu = \frac{E}{2(1+\nu)}$ 是剪切模量</li>
+<li>$\lambda = \frac{E\nu}{(1+\nu)(1-2\nu)}$ 是第一拉梅常数</li>
+<li>$E$ 是杨氏模量，$\nu$ 是泊松比</li>
+<li>$d$ 是空间维度（2D或3D）</li>
+<li>$J = \det(\mathbf{F})$ 是体积比</li>
+</ul>
+<p>第一Piola-Kirchhoff应力：
+$$\mathbf{P} = \mu(\mathbf{F} - \mathbf{F}^{-T}) + \lambda \ln J \mathbf{F}^{-T}$$
+柯西应力：
+$$\boldsymbol{\sigma} = \frac{\mu}{J}(\mathbf{b} - \mathbf{I}) + \frac{\lambda}{J}\ln J \mathbf{I}$$
+其中 $\mathbf{b} = \mathbf{F}\mathbf{F}^T$ 是左柯西-格林变形张量。</p>
+<p><strong>数值实现注意事项</strong>：</p>
+<ol>
+<li>当 $J \rightarrow 0$ 时，$\ln J \rightarrow -\infty$，需要数值稳定化</li>
+<li>对于近不可压缩材料（$\nu \rightarrow 0.5$），$\lambda \rightarrow \infty$，需要特殊处理</li>
+<li>可以引入体积模量 $K = \lambda + \frac{2\mu}{3}$ 重新参数化</li>
+</ol>
+<p><strong>固定协旋模型（Fixed Corotated Model）</strong></p>
+<p>对于大旋转但小应变的情况（如弯曲的梁、薄壳），固定协旋模型更为合适：
+$$\Psi(\mathbf{F}) = \mu \mathrm{tr}[(\mathbf{F} - \mathbf{R})^T(\mathbf{F} - \mathbf{R})] + \frac{\lambda}{2}(J-1)^2$$
+其中 $\mathbf{R}$ 是 $\mathbf{F}$ 的旋转部分，通过极分解获得：
+$$\mathbf{F} = \mathbf{R}\mathbf{S} = \mathbf{V}\mathbf{R}$$
+极分解的计算步骤：</p>
+<ol>
+<li>计算 $\mathbf{C} = \mathbf{F}^T\mathbf{F}$</li>
+<li>特征分解：$\mathbf{C} = \mathbf{Q}\boldsymbol{\Lambda}^2\mathbf{Q}^T$</li>
+<li>$\mathbf{S} = \mathbf{Q}\boldsymbol{\Lambda}\mathbf{Q}^T$</li>
+<li>$\mathbf{R} = \mathbf{F}\mathbf{S}^{-1}$</li>
+</ol>
+<p>第一Piola-Kirchhoff应力：
+$$\mathbf{P} = 2\mu(\mathbf{F} - \mathbf{R}) + \lambda(J-1)J\mathbf{F}^{-T}$$
+该模型的优点：</p>
+<ul>
+<li>在刚体旋转下不产生应力</li>
+<li>小应变时退化为线性弹性</li>
+<li>适合模拟固体材料</li>
+</ul>
+<p><strong>St. Venant-Kirchhoff模型</strong></p>
+<p>另一种常用的大变形弹性模型：
+$$\Psi(\mathbf{F}) = \frac{\lambda}{2}[\text{tr}(\mathbf{E})]^2 + \mu \text{tr}(\mathbf{E}^2)$$
+其中 $\mathbf{E} = \frac{1}{2}(\mathbf{C} - \mathbf{I})$ 是Green-Lagrange应变张量。</p>
+<p>该模型在大压缩时可能不稳定，但在小应变情况下表现良好。</p>
+<p><strong>各向异性弹性</strong></p>
+<p>对于各向异性材料，需要引入材料方向。以横观各向同性材料为例，定义纤维方向 $\mathbf{a}_0$，应变能函数可写为：
+$$\Psi(\mathbf{F}, \mathbf{a}_0) = \Psi_{iso}(\mathbf{F}) + \Psi_{aniso}(I_4, I_5)$$
+其中 $I_4 = \mathbf{a}_0 \cdot (\mathbf{C} \mathbf{a}_0)$，$I_5 = \mathbf{a}_0 \cdot (\mathbf{C}^2 \mathbf{a}_0)$，$\mathbf{C} = \mathbf{F}^T\mathbf{F}$ 是右柯西-格林变形张量。</p>
+<h3 id="722">7.2.2 塑性与屈服准则</h3>
+<p>塑性变形是不可逆的，需要将变形梯度分解为弹性和塑性部分：
+$$\mathbf{F} = \mathbf{F}^e \mathbf{F}^p$$
+<strong>屈服准则</strong></p>
+<p>塑性流动发生在应力状态满足屈服条件时。常用的屈服准则包括：</p>
+<ol>
+<li>
+<p><strong>von Mises准则</strong>（适用于金属）：
+$$f(\boldsymbol{\sigma}) = \sqrt{\frac{3}{2}\mathbf{s}:\mathbf{s}} - \sigma_y = 0$$
+其中 $\mathbf{s} = \boldsymbol{\sigma} - \frac{1}{3}\mathrm{tr}(\boldsymbol{\sigma})\mathbf{I}$ 是偏应力，$\sigma_y$ 是屈服应力。</p>
+</li>
+<li>
+<p><strong>Drucker-Prager准则</strong>（适用于土壤、岩石）：
+$$f(\boldsymbol{\sigma}) = \sqrt{J_2} + \alpha I_1 - k = 0$$
+其中 $I_1 = \mathrm{tr}(\boldsymbol{\sigma})$，$J_2 = \frac{1}{2}\mathbf{s}:\mathbf{s}$，$\alpha$ 和 $k$ 是材料参数。</p>
+</li>
+</ol>
+<p><strong>塑性流动法则</strong></p>
+<p>塑性应变率由流动法则确定：
+$$\dot{\boldsymbol{\epsilon}}^p = \dot{\gamma} \frac{\partial g}{\partial \boldsymbol{\sigma}}$$
+其中 $\dot{\gamma}$ 是塑性乘子，$g$ 是塑性势函数。对于关联流动法则，$g = f$。</p>
+<p><strong>返回映射算法</strong></p>
+<p>在MPM中，通常使用返回映射算法更新应力：</p>
+<ol>
+<li>
+<p><strong>弹性预测</strong>：假设增量全部为弹性
+$$\boldsymbol{\sigma}^{trial} = \mathbb{C} : (\boldsymbol{\epsilon}^{n+1} - \boldsymbol{\epsilon}^p_n)$$</p>
+</li>
+<li>
+<p><strong>检查屈服</strong>：
+$$f^{trial} = f(\boldsymbol{\sigma}^{trial})$$</p>
+</li>
+<li>
+<p><strong>塑性修正</strong>：如果 $f^{trial} &gt; 0$，求解：
+$$\boldsymbol{\sigma}^{n+1} = \boldsymbol{\sigma}^{trial} - \Delta\gamma \mathbb{C} : \frac{\partial f}{\partial \boldsymbol{\sigma}}$$
+使得 $f(\boldsymbol{\sigma}^{n+1}) = 0$。</p>
+</li>
+</ol>
+<p><strong>硬化法则</strong></p>
+<p>材料的屈服面可能随塑性变形而演化：</p>
+<ol>
+<li>
+<p><strong>各向同性硬化</strong>：屈服面均匀扩大
+$$\sigma_y = \sigma_{y0} + H \epsilon^p_{eq}$$
+其中 $H$ 是硬化模量，$\epsilon^p_{eq}$ 是等效塑性应变。</p>
+</li>
+<li>
+<p><strong>运动硬化</strong>：屈服面平移
+$$f = ||\mathbf{s} - \boldsymbol{\alpha}|| - \sigma_y$$
+其中 $\boldsymbol{\alpha}$ 是背应力张量。</p>
+</li>
+</ol>
+<h3 id="723">7.2.3 粘弹性材料</h3>
+<p>粘弹性材料表现出时间相关的力学行为，结合了弹性固体和粘性流体的特性。</p>
+<p><strong>广义Maxwell模型</strong></p>
+<p>粘弹性行为可以用弹簧和阻尼器的组合来描述。广义Maxwell模型的应力演化方程为：
+$$\boldsymbol{\sigma} + \tau \dot{\boldsymbol{\sigma}} = \mathbb{C}_{\infty} : \boldsymbol{\epsilon} + \tau \mathbb{C}_0 : \dot{\boldsymbol{\epsilon}}$$
+其中 $\tau$ 是松弛时间，$\mathbb{C}_0$ 和 $\mathbb{C}_{\infty}$ 分别是瞬时和长期弹性张量。</p>
+<p><strong>Prony级数表示</strong></p>
+<p>复杂的粘弹性行为可以用Prony级数表示：
+$$G(t) = G_{\infty} + \sum_{i=1}^N G_i e^{-t/\tau_i}$$
+其中 $G(t)$ 是剪切松弛模量，$G_i$ 和 $\tau_i$ 是Prony参数。</p>
+<p><strong>MPM中的实现</strong></p>
+<p>在MPM中，每个材料点需要存储历史变量来追踪粘弹性状态。常用方法是存储内变量 $\mathbf{q}_i$：
+$$\boldsymbol{\sigma} = \mathbb{C}_{\infty} : \boldsymbol{\epsilon} + \sum_{i=1}^N \mathbf{q}_i$$
+内变量通过以下方程更新：
+$$\dot{\mathbf{q}}_i = -\frac{1}{\tau_i}\mathbf{q}_i + \frac{G_i}{\tau_i}\boldsymbol{\epsilon}$$</p>
+<h3 id="724">7.2.4 各向异性材料</h3>
+<p>各向异性材料在不同方向上具有不同的力学性质，常见于复合材料、生物组织等。</p>
+<p><strong>正交各向异性弹性</strong></p>
+<p>对于正交各向异性材料，弹性张量在材料主轴坐标系下具有特殊形式：
+$$\mathbb{C} = \begin{bmatrix}
+C_{1111} &amp; C_{1122} &amp; C_{1133} &amp; 0 &amp; 0 &amp; 0 \
+C_{1122} &amp; C_{2222} &amp; C_{2233} &amp; 0 &amp; 0 &amp; 0 \
+C_{1133} &amp; C_{2233} &amp; C_{3333} &amp; 0 &amp; 0 &amp; 0 \
+0 &amp; 0 &amp; 0 &amp; C_{2323} &amp; 0 &amp; 0 \
+0 &amp; 0 &amp; 0 &amp; 0 &amp; C_{1313} &amp; 0 \
+0 &amp; 0 &amp; 0 &amp; 0 &amp; 0 &amp; C_{1212}
+\end{bmatrix}$$
+<strong>纤维增强材料</strong></p>
+<p>对于纤维增强复合材料，应变能可以分解为：
+$$\Psi = \Psi_{matrix}(\mathbf{F}) + \sum_{i=1}^{N_f} \Psi_{fiber}^{(i)}(I_4^{(i)})$$
+其中 $I_4^{(i)} = \mathbf{a}_0^{(i)} \cdot (\mathbf{C} \mathbf{a}_0^{(i)})$ 是第 $i$ 个纤维方向的不变量。</p>
+<p>典型的纤维应变能函数：
+$$\Psi_{fiber}(I_4) = \begin{cases}
+\frac{k_1}{2k_2}[\exp(k_2(I_4-1)^2) - 1] &amp; \text{if } I_4 &gt; 1 \
+0 &amp; \text{if } I_4 \leq 1
+\end{cases}$$
+这确保纤维只在拉伸时承载。</p>
+<p><strong>材料坐标系变换</strong></p>
+<p>在MPM中处理各向异性材料时，需要在全局坐标系和材料坐标系之间进行变换。设 $\mathbf{Q}$ 为旋转矩阵，将材料坐标系映射到全局坐标系，则：</p>
+<ol>
+<li>
+<p><strong>应力变换</strong>：
+$$\boldsymbol{\sigma}_{global} = \mathbf{Q} \boldsymbol{\sigma}_{material} \mathbf{Q}^T$$</p>
+</li>
+<li>
+<p><strong>弹性张量变换</strong>：
+$$C_{ijkl}^{global} = Q_{im}Q_{jn}Q_{kp}Q_{lq}C_{mnpq}^{material}$$
+<strong>损伤演化的各向异性</strong></p>
+</li>
+</ol>
+<p>各向异性材料的损伤演化也表现出方向性。可以引入损伤张量 $\mathbf{D}$：
+$$\boldsymbol{\sigma}_{effective} = (\mathbf{I} - \mathbf{D}) : \boldsymbol{\sigma}$$
+损伤演化方程：
+$$\dot{\mathbf{D}} = \frac{1}{\eta} \langle f(\boldsymbol{\sigma}, \mathbf{D}) \rangle \frac{\partial g}{\partial \boldsymbol{\sigma}}$$
+其中 $\eta$ 是损伤粘度参数，$\langle \cdot \rangle$ 是Macaulay括号。</p>
+<h2 id="73-mls-mpm">7.3 MLS-MPM算法详解</h2>
+<p>移动最小二乘物质点法（Moving Least Squares MPM，MLS-MPM）是Hu等人于2018年提出的改进算法，通过在粒子-网格传输中引入局部仿射速度场，显著提高了动量和角动量守恒性，同时简化了实现。</p>
+<h3 id="731-apic">7.3.1 APIC的回顾与局限</h3>
+<p>在介绍MLS-MPM之前，我们先回顾APIC（Affine Particle-in-Cell）方法。APIC通过在每个粒子上存储仿射速度场来改善角动量守恒：
+$$\mathbf{v}_p(\mathbf{x}) = \mathbf{v}_p + \mathbf{C}_p(\mathbf{x} - \mathbf{x}_p)$$
+其中 $\mathbf{C}_p$ 是速度梯度矩阵。</p>
+<p>APIC的P2G传输：
+$$m_i\mathbf{v}_i = \sum_p m_p[\mathbf{v}_p + \mathbf{C}_p(\mathbf{x}_i - \mathbf{x}_p)]N_i(\mathbf{x}_p)$$
+APIC的G2P传输：
+$$\mathbf{v}_p = \sum_i \mathbf{v}_i N_i(\mathbf{x}_p)$$
+$$\mathbf{C}_p = \sum_i \mathbf{v}_i \otimes \nabla N_i(\mathbf{x}_p)$$
+虽然APIC改善了角动量守恒，但仍存在一些局限：</p>
+<ol>
+<li>需要额外存储 $\mathbf{C}_p$ 矩阵</li>
+<li>在某些情况下仍有数值耗散</li>
+<li>实现相对复杂</li>
+</ol>
+<h3 id="732-mls-mpm">7.3.2 MLS-MPM的核心思想</h3>
+<p>MLS-MPM的关键创新是将APIC的仿射速度场推广到更一般的框架，并通过移动最小二乘（MLS）插值来构建局部速度场。</p>
+<p><strong>移动最小二乘插值</strong></p>
+<p>给定散布数据点 ${(\mathbf{x}_j, f_j)}$，MLS插值在点 $\mathbf{x}$ 处构建局部多项式近似：
+$$f(\mathbf{x}) \approx \mathbf{p}^T(\mathbf{x})\mathbf{a}(\mathbf{x})$$
+其中 $\mathbf{p}(\mathbf{x})$ 是基函数向量（如 $[1, x, y, xy]^T$），$\mathbf{a}(\mathbf{x})$ 是系数向量，通过最小化加权误差获得：
+$$\mathbf{a}(\mathbf{x}) = \arg\min_{\mathbf{a}} \sum_j w_j(\mathbf{x})[f_j - \mathbf{p}^T(\mathbf{x}_j)\mathbf{a}]^2$$
+其中 $w_j(\mathbf{x})$ 是权重函数。</p>
+<p><strong>MLS-MPM中的速度重构</strong></p>
+<p>在MLS-MPM中，我们在每个粒子位置构建局部仿射速度场：
+$$\mathbf{v}(\mathbf{x}) = \mathbf{v}_p + \mathbf{C}_p(\mathbf{x} - \mathbf{x}_p)$$
+系数通过MLS拟合确定：
+$$[\mathbf{v}_p, \mathbf{C}_p] = \arg\min \sum_i m_i N_i(\mathbf{x}_p)||\mathbf{v}_i - \mathbf{v}_p - \mathbf{C}_p(\mathbf{x}_i - \mathbf{x}_p)||^2$$</p>
+<h3 id="733-mls-mpm">7.3.3 MLS-MPM的数学推导</h3>
+<p><strong>动量守恒的保证</strong></p>
+<p>MLS-MPM通过特殊的传输算法保证动量守恒。定义矩阵：
+$$\mathbf{D}_p = \sum_i N_i(\mathbf{x}_p)(\mathbf{x}_i - \mathbf{x}_p) \otimes (\mathbf{x}_i - \mathbf{x}_p)$$
+这是局部惯性张量的离散近似。</p>
+<p><strong>修正的P2G传输</strong></p>
+<p>MLS-MPM的P2G传输包含动量和应力贡献：</p>
+<ol>
+<li>
+<p><strong>动量传输</strong>：
+$$m_i\mathbf{v}_i = \sum_p m_p[\mathbf{v}_p + \mathbf{C}_p(\mathbf{x}_i - \mathbf{x}_p)]N_i(\mathbf{x}_p)$$</p>
+</li>
+<li>
+<p><strong>应力传输</strong>：
+$$\mathbf{f}_i = -\sum_p V_p[\boldsymbol{\sigma}_p - m_p\mathbf{C}_p\mathbf{D}_p^{-1}]\nabla N_i(\mathbf{x}_p)$$
+注意应力项中的修正项 $m_p\mathbf{C}_p\mathbf{D}_p^{-1}$，这是MLS-MPM的关键创新。</p>
+</li>
+</ol>
+<p><strong>简化的G2P传输</strong></p>
+<p>MLS-MPM的一个优势是G2P传输可以大幅简化：
+$$\mathbf{v}_p = \sum_i \mathbf{v}_i N_i(\mathbf{x}_p)$$
+$$\mathbf{C}_p = 4\sum_i \mathbf{v}_i \otimes (\mathbf{x}_i - \mathbf{x}_p)N_i(\mathbf{x}_p) / h^2$$
+其中 $h$ 是网格间距，系数4来自于二维情况下的归一化。</p>
+<h3 id="734">7.3.4 算法实现细节</h3>
+<p><strong>完整的MLS-MPM算法流程</strong></p>
+<div class="codehilite"><pre><span></span><code><span class="mf">1.</span><span class="w"> </span><span class="n">初始化粒子属性</span><span class="err">：</span><span class="n">位置</span><span class="w"> </span><span class="n">x_p</span><span class="p">,</span><span class="w"> </span><span class="n">速度</span><span class="w"> </span><span class="n">v_p</span><span class="p">,</span><span class="w"> </span><span class="n">变形梯度</span><span class="w"> </span><span class="n">F_p</span><span class="p">,</span><span class="w"> </span><span class="n">体积</span><span class="w"> </span><span class="n">V_p</span>
+<span class="mf">2.</span><span class="w"> </span><span class="n">对每个时间步</span><span class="err">：</span>
+<span class="w">   </span><span class="n">a</span><span class="mf">.</span><span class="w"> </span><span class="n">P2G</span><span class="p">:</span><span class="w"> </span><span class="n">将粒子数据传输到网格</span>
+<span class="w">      </span><span class="o">-</span><span class="w"> </span><span class="n">计算网格质量</span><span class="p">:</span><span class="w"> </span><span class="n">m_i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Σ_p</span><span class="w"> </span><span class="n">m_p</span><span class="w"> </span><span class="n">N_i</span><span class="p">(</span><span class="n">x_p</span><span class="p">)</span>
+<span class="w">      </span><span class="o">-</span><span class="w"> </span><span class="n">计算网格动量</span><span class="p">:</span><span class="w"> </span><span class="p">(</span><span class="n">mv</span><span class="p">)</span><span class="n">_i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Σ_p</span><span class="w"> </span><span class="n">m_p</span><span class="err">[</span><span class="n">v_p</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">C_p</span><span class="p">(</span><span class="n">x_i</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x_p</span><span class="p">)</span><span class="err">]</span><span class="n">N_i</span><span class="p">(</span><span class="n">x_p</span><span class="p">)</span>
+<span class="w">      </span><span class="o">-</span><span class="w"> </span><span class="n">计算内力</span><span class="p">:</span><span class="w"> </span><span class="n">f_i</span><span class="o">^</span><span class="nb">int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="n">Σ_p</span><span class="w"> </span><span class="n">V_p</span><span class="err">[</span><span class="n">σ_p</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">m_p</span><span class="w"> </span><span class="n">C_p</span><span class="w"> </span><span class="n">D_p</span><span class="o">^</span><span class="err">{</span><span class="o">-</span><span class="mf">1</span><span class="err">}]∇</span><span class="n">N_i</span><span class="p">(</span><span class="n">x_p</span><span class="p">)</span>
+
+<span class="w">   </span><span class="n">b</span><span class="mf">.</span><span class="w"> </span><span class="n">网格更新</span>
+<span class="w">      </span><span class="o">-</span><span class="w"> </span><span class="n">速度更新</span><span class="p">:</span><span class="w"> </span><span class="n">v_i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">mv</span><span class="p">)</span><span class="n">_i</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">m_i</span>
+<span class="w">      </span><span class="o">-</span><span class="w"> </span><span class="n">施加外力</span><span class="p">:</span><span class="w"> </span><span class="n">f_i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">f_i</span><span class="o">^</span><span class="nb">int</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">f_i</span><span class="o">^</span><span class="n">ext</span>
+<span class="w">      </span><span class="o">-</span><span class="w"> </span><span class="n">加速度</span><span class="p">:</span><span class="w"> </span><span class="n">a_i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">f_i</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">m_i</span>
+<span class="w">      </span><span class="o">-</span><span class="w"> </span><span class="n">更新速度</span><span class="p">:</span><span class="w"> </span><span class="n">v_i</span><span class="o">^</span><span class="err">{</span><span class="n">n</span><span class="o">+</span><span class="mf">1</span><span class="err">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">v_i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">Δt</span><span class="w"> </span><span class="n">a_i</span>
+<span class="w">      </span><span class="o">-</span><span class="w"> </span><span class="n">施加边界条件</span>
+
+<span class="w">   </span><span class="n">c</span><span class="mf">.</span><span class="w"> </span><span class="n">G2P</span><span class="p">:</span><span class="w"> </span><span class="n">将网格数据传输回粒子</span>
+<span class="w">      </span><span class="o">-</span><span class="w"> </span><span class="n">更新速度</span><span class="p">:</span><span class="w"> </span><span class="n">v_p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Σ_i</span><span class="w"> </span><span class="n">v_i</span><span class="o">^</span><span class="err">{</span><span class="n">n</span><span class="o">+</span><span class="mf">1</span><span class="err">}</span><span class="w"> </span><span class="n">N_i</span><span class="p">(</span><span class="n">x_p</span><span class="p">)</span>
+<span class="w">      </span><span class="o">-</span><span class="w"> </span><span class="n">更新C矩阵</span><span class="p">:</span><span class="w"> </span><span class="n">C_p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">4</span><span class="n">Σ_i</span><span class="w"> </span><span class="n">v_i</span><span class="o">^</span><span class="err">{</span><span class="n">n</span><span class="o">+</span><span class="mf">1</span><span class="err">}</span><span class="w"> </span><span class="err">⊗</span><span class="w"> </span><span class="p">(</span><span class="n">x_i</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x_p</span><span class="p">)</span><span class="n">N_i</span><span class="p">(</span><span class="n">x_p</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">h²</span>
+<span class="w">      </span><span class="o">-</span><span class="w"> </span><span class="n">更新位置</span><span class="p">:</span><span class="w"> </span><span class="n">x_p</span><span class="o">^</span><span class="err">{</span><span class="n">n</span><span class="o">+</span><span class="mf">1</span><span class="err">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x_p</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">Δt</span><span class="w"> </span><span class="n">v_p</span>
+<span class="w">      </span><span class="o">-</span><span class="w"> </span><span class="n">更新变形梯度</span><span class="p">:</span><span class="w"> </span><span class="n">F_p</span><span class="o">^</span><span class="err">{</span><span class="n">n</span><span class="o">+</span><span class="mf">1</span><span class="err">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">I</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">Δt</span><span class="w"> </span><span class="n">C_p</span><span class="p">)</span><span class="n">F_p</span>
+
+<span class="w">   </span><span class="n">d</span><span class="mf">.</span><span class="w"> </span><span class="n">本构模型更新</span>
+<span class="w">      </span><span class="o">-</span><span class="w"> </span><span class="n">根据F_p计算应力σ_p</span>
+<span class="w">      </span><span class="o">-</span><span class="w"> </span><span class="n">更新塑性变量等内部状态</span>
+</code></pre></div>
+
+<p><strong>数值稳定性考虑</strong></p>
+<ol>
+<li>
+<p><strong>CFL条件</strong>：
+$$\Delta t \leq \frac{h}{c + ||\mathbf{v}||_{max}}$$
+其中 $c = \sqrt{K/\rho}$ 是声速，$K$ 是体积模量。</p>
+</li>
+<li>
+<p><strong>变形梯度限制</strong>：
+   对于大变形问题，需要限制变形梯度的条件数：
+$$\mathbf{F} = \mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^T$$
+   $$\sigma_i = \max(\min(\sigma_i, \sigma_{max}), \sigma_{min})$$</p>
+</li>
+<li>
+<p><strong>粒子分布质量</strong>：
+   监控每个网格单元的粒子数，必要时进行粒子重采样。</p>
+</li>
+</ol>
+<p><strong>边界条件处理</strong></p>
+<p>MLS-MPM中的边界条件通常在网格上施加：</p>
+<ol>
+<li>
+<p><strong>固定边界</strong>：
+$$\mathbf{v}_i = \mathbf{0} \quad \text{for } \mathbf{x}_i \in \Gamma_D$$</p>
+</li>
+<li>
+<p><strong>滑移边界</strong>：
+$$\mathbf{v}_i \cdot \mathbf{n} = 0, \quad (\boldsymbol{\sigma} \mathbf{n}) \times \mathbf{n} = \mathbf{0}$$</p>
+</li>
+<li>
+<p><strong>摩擦边界</strong>：
+   使用库仑摩擦模型，详见第6章。</p>
+</li>
+</ol>
+<h3 id="735-mls-mpm">7.3.5 MLS-MPM的优势与扩展</h3>
+<p><strong>相比传统MPM的优势</strong></p>
+<ol>
+<li><strong>更好的守恒性</strong>：严格的动量守恒，改善的角动量守恒</li>
+<li><strong>更低的数值耗散</strong>：通过局部仿射重构减少信息损失</li>
+<li><strong>更简单的实现</strong>：统一的传输公式，无需特殊处理</li>
+<li><strong>更好的稳定性</strong>：对粒子分布不均匀性更鲁棒</li>
+</ol>
+<p><strong>算法扩展</strong></p>
+<ol>
+<li>
+<p><strong>高阶MLS-MPM</strong>：
+   使用二次或更高阶多项式基函数：
+$$\mathbf{v}(\mathbf{x}) = \mathbf{v}_p + \mathbf{C}_p(\mathbf{x} - \mathbf{x}_p) + \mathbf{H}_p : [(\mathbf{x} - \mathbf{x}_p) \otimes (\mathbf{x} - \mathbf{x}_p)]$$</p>
+</li>
+<li>
+<p><strong>自适应MLS-MPM</strong>：
+   根据变形程度动态调整基函数阶数和支撑域大小。</p>
+</li>
+<li>
+<p><strong>隐式MLS-MPM</strong>：
+   将MLS框架扩展到隐式时间积分，提高大时间步长下的稳定性。</p>
+</li>
+</ol>
+<h2 id="74">7.4 数值断裂与连续介质伤害力学</h2>
+<p>材料的断裂和损伤是物理模拟中的重要现象，特别是在计算机图形学、工程仿真和材料科学中。本节探讨如何在MPM框架下实现材料的断裂和损伤演化。</p>
+<h3 id="741">7.4.1 断裂力学基础</h3>
+<p><strong>应力集中与断裂准则</strong></p>
+<p>裂纹尖端存在应力奇异性，应力强度因子（Stress Intensity Factor）描述了这种奇异性的强度：
+$$K_I = \lim_{r \to 0} \sqrt{2\pi r} \sigma_{yy}(r, \theta=0)$$
+其中 $K_I$ 是I型（张开型）裂纹的应力强度因子。</p>
+<p><strong>能量释放率</strong></p>
+<p>Griffith能量平衡理论认为，裂纹扩展的驱动力是弹性能释放率 $G$：
+$$G = -\frac{\partial \Pi}{\partial a}$$
+其中 $\Pi$ 是系统总势能，$a$ 是裂纹长度。</p>
+<p>裂纹扩展条件：
+$$G \geq G_c$$
+其中 $G_c$ 是材料的断裂韧性。</p>
+<p><strong>J积分</strong></p>
+<p>Rice提出的J积分是路径无关的，适用于弹塑性材料：
+$$J = \int_{\Gamma} \left(W n_x - \mathbf{t} \cdot \frac{\partial \mathbf{u}}{\partial x}\right) ds$$
+其中 $W$ 是应变能密度，$\Gamma$ 是围绕裂纹尖端的任意路径。</p>
+<h3 id="742-mpm">7.4.2 MPM中的数值断裂</h3>
+<p>在MPM中实现断裂面临独特的挑战和机遇。由于材料点的拉格朗日特性，断裂可以通过粒子分离自然表示。</p>
+<p><strong>基于应力的断裂准则</strong></p>
+<p>最简单的断裂准则是最大主应力准则：</p>
+<ol>
+<li>
+<p>计算应力张量的特征值：
+$$\boldsymbol{\sigma} \mathbf{v}_i = \lambda_i \mathbf{v}_i$$</p>
+</li>
+<li>
+<p>检查最大主应力：
+$$\sigma_1 &gt; \sigma_{crit}$$</p>
+</li>
+<li>
+<p>如果满足断裂条件，在主应力方向引入损伤。</p>
+</li>
+</ol>
+<p><strong>基于应变的断裂准则</strong></p>
+<p>对于韧性材料，基于应变的准则更合适：
+$$\epsilon_{eq} = \sqrt{\frac{2}{3}\boldsymbol{\epsilon}^p : \boldsymbol{\epsilon}^p} &gt; \epsilon_{crit}$$
+其中 $\boldsymbol{\epsilon}^p$ 是塑性应变张量。</p>
+<p><strong>断裂面的表示</strong></p>
+<p>在MPM中，断裂可以通过以下方式表示：</p>
+<ol>
+<li>
+<p><strong>粒子分离法</strong>：
+   - 检测满足断裂准则的粒子
+   - 在断裂面两侧创建新的粒子
+   - 调整粒子质量和体积以保证守恒</p>
+</li>
+<li>
+<p><strong>损伤场方法</strong>：
+   - 引入连续的损伤变量 $d \in [0,1]$
+   - 修正应力：$\boldsymbol{\sigma}_{eff} = (1-d)\boldsymbol{\sigma}$
+   - 损伤演化遵循特定的法则</p>
+</li>
+</ol>
+<h3 id="743-cdm">7.4.3 连续介质伤害力学（CDM）</h3>
+<p>连续介质伤害力学提供了描述材料逐渐劣化的框架，特别适合MPM实现。</p>
+<p><strong>各向同性损伤模型</strong></p>
+<p>最简单的损伤模型使用标量损伤变量 $d$：
+$$\boldsymbol{\sigma} = (1-d)\mathbb{C}:\boldsymbol{\epsilon}^e$$
+损伤演化方程：
+$$\dot{d} = \frac{1}{\eta}\langle f(Y) - Y_0 \rangle$$
+其中 $Y$ 是损伤驱动力（如应变能释放率），$Y_0$ 是损伤阈值，$\eta$ 是粘性参数。</p>
+<p><strong>损伤驱动力的计算</strong></p>
+<p>常用的损伤驱动力包括：</p>
+<ol>
+<li>
+<p><strong>应变能密度</strong>：
+$$Y = \frac{1}{2}\boldsymbol{\epsilon}:\mathbb{C}:\boldsymbol{\epsilon}$$</p>
+</li>
+<li>
+<p><strong>等效应变</strong>：
+$$Y = \sqrt{\boldsymbol{\epsilon}:\boldsymbol{\epsilon}}$$</p>
+</li>
+<li>
+<p><strong>修正的von Mises应力</strong>：
+$$Y = \frac{\sigma_{eq}^2}{2E(1-d)^2}$$
+<strong>各向异性损伤模型</strong></p>
+</li>
+</ol>
+<p>对于复杂材料，需要使用张量损伤变量 $\mathbf{D}$：
+$$\boldsymbol{\sigma} = (\mathbf{I} - \mathbf{D}):\mathbb{C}:(\mathbf{I} - \mathbf{D}):\boldsymbol{\epsilon}$$
+损伤张量的演化：
+$$\dot{\mathbf{D}} = \frac{1}{\eta}\langle f(\mathbf{Y}) \rangle \frac{\partial g}{\partial \mathbf{Y}}$$</p>
+<h3 id="744-mpmcdm">7.4.4 MPM中的CDM实现</h3>
+<p><strong>算法框架</strong></p>
+<p>在MPM中实现CDM的基本步骤：</p>
+<div class="codehilite"><pre><span></span><code><span class="mf">1.</span><span class="w"> </span><span class="n">在每个材料点存储损伤变量</span><span class="w"> </span><span class="n">d_p</span><span class="err">（</span><span class="n">或损伤张量</span><span class="w"> </span><span class="n">D_p</span><span class="err">）</span>
+<span class="mf">2.</span><span class="w"> </span><span class="n">在本构更新中</span><span class="err">：</span>
+<span class="w">   </span><span class="n">a</span><span class="mf">.</span><span class="w"> </span><span class="n">计算试应力</span><span class="err">（</span><span class="n">假设无损伤</span><span class="err">）</span>
+<span class="w">   </span><span class="n">b</span><span class="mf">.</span><span class="w"> </span><span class="n">计算损伤驱动力</span><span class="w"> </span><span class="n">Y</span>
+<span class="w">   </span><span class="n">c</span><span class="mf">.</span><span class="w"> </span><span class="n">更新损伤变量</span><span class="err">：</span>
+<span class="w">      </span><span class="n">d</span><span class="o">^</span><span class="err">{</span><span class="n">n</span><span class="o">+</span><span class="mf">1</span><span class="err">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">d</span><span class="o">^</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">Δt</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">damage_evolution</span><span class="p">(</span><span class="n">Y</span><span class="p">,</span><span class="w"> </span><span class="n">d</span><span class="o">^</span><span class="n">n</span><span class="p">)</span>
+<span class="w">   </span><span class="n">d</span><span class="mf">.</span><span class="w"> </span><span class="n">应用损伤修正</span><span class="err">：</span>
+<span class="w">      </span><span class="n">σ_p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mf">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">d</span><span class="o">^</span><span class="err">{</span><span class="n">n</span><span class="o">+</span><span class="mf">1</span><span class="err">}</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">σ_trial</span>
+<span class="mf">3.</span><span class="w"> </span><span class="n">处理完全损伤的粒子</span><span class="err">（</span><span class="n">d</span><span class="w"> </span><span class="err">≈</span><span class="w"> </span><span class="mf">1</span><span class="err">）</span>
+</code></pre></div>
+
+<p><strong>损伤局部化与正则化</strong></p>
+<p>损伤演化容易导致应变局部化，产生网格依赖性。常用的正则化方法：</p>
+<ol>
+<li>
+<p><strong>非局部损伤模型</strong>：
+$$\bar{Y}_p = \frac{\sum_q w_{pq} Y_q V_q}{\sum_q w_{pq} V_q}$$
+其中 $w_{pq}$ 是基于距离的权重函数。</p>
+</li>
+<li>
+<p><strong>梯度增强模型</strong>：
+   引入损伤梯度项：
+$$\Psi = \Psi_0(d) + \frac{1}{2}c|\nabla d|^2$$</p>
+</li>
+<li>
+<p><strong>粘性正则化</strong>：
+$$\dot{d} = \frac{1}{\tau}(d_{eq} - d)$$
+其中 $\tau$ 是特征时间，$d_{eq}$ 是平衡损伤值。</p>
+</li>
+</ol>
+<p><strong>裂纹路径追踪</strong></p>
+<p>在MPM中追踪裂纹路径的方法：</p>
+<ol>
+<li>
+<p><strong>相场方法</strong>：
+   引入相场变量 $\phi$ 表示裂纹：
+$$\Gamma_l = \int_{\Omega} \gamma(\phi, \nabla\phi) d\Omega$$
+其中 $\gamma(\phi, \nabla\phi) = \frac{1}{2l}\phi^2 + \frac{l}{2}|\nabla\phi|^2$。</p>
+</li>
+<li>
+<p><strong>等值面方法</strong>：
+   使用等势集函数 $\psi$ 表示裂纹面：
+$$\Gamma = {\mathbf{x} : \psi(\mathbf{x}) = 0}$$</p>
+</li>
+</ol>
+<h3 id="745">7.4.5 高级断裂模型</h3>
+<p><strong>内聚力模型（Cohesive Zone Model）</strong></p>
+<p>内聚力模型在裂纹面上引入牵引力-位移关系：
+$$\mathbf{t} = \mathbf{T}(\Delta)$$
+其中 $\Delta$ 是裂纹面的位移跳跃。</p>
+<p>典型的内聚力法则：</p>
+<ol>
+<li>
+<p><strong>线性软化</strong>：
+$$t_n = \begin{cases}
+   k\delta_n &amp; \text{if } \delta_n &lt; \delta_0 \
+   k\delta_0\frac{\delta_f - \delta_n}{\delta_f - \delta_0} &amp; \text{if } \delta_0 \leq \delta_n &lt; \delta_f \
+   0 &amp; \text{if } \delta_n \geq \delta_f
+   \end{cases}$$</p>
+</li>
+<li>
+<p><strong>指数软化</strong>：
+$$t_n = k\delta_n \exp\left(-\frac{\delta_n}{\delta_c}\right)$$
+<strong>动态断裂</strong></p>
+</li>
+</ol>
+<p>动态断裂涉及惯性效应和波传播：</p>
+<ol>
+<li>
+<p><strong>裂纹扩展速度限制</strong>：
+$$v_{crack} \leq c_R$$
+其中 $c_R$ 是Rayleigh波速。</p>
+</li>
+<li>
+<p><strong>动态应力强度因子</strong>：
+$$K_I^{dyn} = k(v) K_I^{static}$$
+   其中 $k(v)$ 是速度相关的修正因子。</p>
+</li>
+</ol>
+<p><strong>断裂的多尺度建模</strong></p>
+<ol>
+<li>
+<p><strong>原子-连续耦合</strong>：
+   在裂纹尖端使用原子模拟，远场使用连续介质。</p>
+</li>
+<li>
+<p><strong>自适应细化</strong>：
+   在高应力梯度区域增加粒子密度。</p>
+</li>
+</ol>
+<h2 id="_1">本章小结</h2>
+<h2 id="_2">练习题</h2>
+<ul>
+<li>基础题（4道）</li>
+<li>挑战题（4道）</li>
+</ul>
+<h2 id="_3">常见陷阱与错误</h2>
+<h2 id="_4">最佳实践检查清单</h2>
+            </article>
+            
+            <nav class="page-nav"><a href="./chapter6.html" class="nav-link prev">← 第6章：混合欧拉-拉格朗日视角（上）</a><a href="./chapter8.html" class="nav-link next">第8章：高性能物理引擎 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>

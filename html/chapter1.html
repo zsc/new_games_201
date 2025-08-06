@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>第1章：导论与Taichi编程基础</title>
+    <link rel="stylesheet" href="./assets/style.css">
+    <link rel="stylesheet" href="./assets/highlight.css">
+    <script src="./assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <ul class="nav-list"><li class=""><a href="./index.html">高级物理引擎编程教程</a></li><li class="active"><a href="./chapter1.html">第1章：导论与Taichi编程基础</a></li><li class=""><a href="./chapter2.html">第2章：拉格朗日视角（上）</a></li><li class=""><a href="./chapter3.html">第3章：拉格朗日视角（下）</a></li><li class=""><a href="./chapter4.html">第4章：欧拉视角（上）</a></li><li class=""><a href="./chapter5.html">第5章：欧拉视角（下）与大规模渲染</a></li><li class=""><a href="./chapter6.html">第6章：混合欧拉-拉格朗日视角（上）</a></li><li class=""><a href="./chapter7.html">第7章：混合欧拉-拉格朗日视角（下）</a></li><li class=""><a href="./chapter8.html">第8章：高性能物理引擎</a></li><li class=""><a href="./chapter9.html">第9章：稀疏数据结构与可微编程</a></li><li class=""><a href="./chapter10.html">第10章：总结与未来方向</a></li><li class=""><a href="./CLAUDE.html">Untitled</a></li><li class=""><a href="./old.html">Untitled</a></li></ul>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="1taichi">第1章：导论与Taichi编程基础</h1>
+<p>本章将引导你进入基于物理的动画世界，介绍现代物理引擎的核心概念和编程范式。我们将学习Taichi编程语言的基础知识，理解自动并行化的原理，掌握面向数据编程的思想，并掌握调试和优化物理模拟程序的基本技巧。通过本章学习，你将为后续深入学习各种物理模拟算法打下坚实基础。</p>
+<h2 id="11">1.1 基于物理的动画简介</h2>
+<h3 id="111">1.1.1 什么是基于物理的动画</h3>
+<p>基于物理的动画（Physics-Based Animation）是通过数值求解物理方程来生成逼真动画的技术。与传统的关键帧动画不同，物理动画通过模拟真实世界的物理规律，自动生成符合自然规律的运动。这种方法的核心优势在于：</p>
+<ol>
+<li><strong>真实性</strong>：运动遵循物理定律，产生自然可信的效果</li>
+<li><strong>涌现性</strong>：复杂行为从简单规则中自然涌现</li>
+<li><strong>交互性</strong>：可以对外部扰动做出物理正确的响应</li>
+<li><strong>通用性</strong>：同一套物理规则可应用于不同场景</li>
+</ol>
+<p>核心方程通常是牛顿第二定律：
+$$\mathbf{F} = m\mathbf{a} = m\frac{d^2\mathbf{x}}{dt^2}$$
+在离散形式下，通过时间积分更新位置和速度：
+$$\mathbf{v}_{n+1} = \mathbf{v}_n + \Delta t \frac{\mathbf{F}_n}{m}$$
+$$\mathbf{x}_{n+1} = \mathbf{x}_n + \Delta t \mathbf{v}_{n+1}$$
+对于连续介质，我们使用更一般的运动方程：
+$$\rho\frac{D\mathbf{v}}{Dt} = \nabla \cdot \boldsymbol{\sigma} + \mathbf{f}$$
+其中：</p>
+<ul>
+<li>$\rho$ 是密度</li>
+<li>$\mathbf{v}$ 是速度场</li>
+<li>$\boldsymbol{\sigma}$ 是应力张量</li>
+<li>$\mathbf{f}$ 是体积力（如重力）</li>
+<li>$\frac{D}{Dt} = \frac{\partial}{\partial t} + \mathbf{v} \cdot \nabla$ 是物质导数</li>
+</ul>
+<p>物质导数的物理意义是跟随流体质点的时间变化率，它包含两部分：</p>
+<ul>
+<li>局部变化：$\frac{\partial}{\partial t}$（欧拉描述）</li>
+<li>对流项：$\mathbf{v} \cdot \nabla$（拉格朗日贡献）</li>
+</ul>
+<h3 id="112">1.1.2 应用领域</h3>
+<p>基于物理的动画已成为现代计算机图形学不可或缺的部分：</p>
+<ol>
+<li>
+<p><strong>视觉特效（VFX）</strong>
+   - 流体模拟：水、烟雾、火焰（使用Navier-Stokes方程）
+   - 破碎模拟：建筑物倒塌、玻璃破碎（有限元+断裂力学）
+   - 粒子特效：爆炸、魔法效果（SPH或PBD方法）
+   - 典型案例：《阿凡达》水下场景、《星际穿越》黑洞吸积盘</p>
+</li>
+<li>
+<p><strong>游戏引擎</strong>
+   - 刚体动力学：Havok、PhysX、Bullet引擎
+   - 布料模拟：角色服装、旗帜（弹簧质点或连续体模型）
+   - 毛发模拟：TressFX、HairWorks（杆单元模型）
+   - 软体变形：肌肉、脂肪组织（有限元或Position Based Dynamics）</p>
+</li>
+<li>
+<p><strong>工程仿真</strong>
+   - 计算流体动力学（CFD）：空气动力学、管道流动
+   - 结构力学分析：应力分布、疲劳分析
+   - 多物理场耦合：热-结构、流-固耦合
+   - 优化设计：拓扑优化、形状优化</p>
+</li>
+<li>
+<p><strong>虚拟现实与增强现实</strong>
+   - 触觉渲染：力反馈设备（1000Hz更新率要求）
+   - 虚拟手术：软组织切割、缝合（实时有限元）
+   - 物理交互：虚拟物体抓取、碰撞</p>
+</li>
+<li>
+<p><strong>机器人学</strong>
+   - 运动规划：基于物理的路径规划
+   - 软体机器人：连续体力学建模
+   - 抓取模拟：接触力学、摩擦建模
+   - 强化学习：物理引擎作为训练环境</p>
+</li>
+<li>
+<p><strong>计算设计与制造</strong>
+   - 拓扑优化：寻找最优材料分布
+   - 增材制造：支撑结构生成、热应力分析
+   - 材料设计：多尺度建模、超材料设计
+   - 数字孪生：实时物理状态镜像</p>
+</li>
+</ol>
+<h3 id="113">1.1.3 核心挑战</h3>
+<p>物理模拟的技术挑战涵盖数学、计算和工程多个层面：</p>
+<ol>
+<li><strong>数值稳定性</strong></li>
+</ol>
+<p>时间步长受CFL（Courant-Friedrichs-Lewy）条件限制：
+$$\Delta t \leq C \frac{\Delta x}{|\mathbf{v}|_{\max}}$$
+对于显式方法，还需考虑刚度限制：
+$$\Delta t \leq 2\sqrt{\frac{m}{k}}$$
+其中 $m$ 是质量，$k$ 是刚度。高刚度系统（如钢材）需要极小时间步。</p>
+<ol start="2">
+<li><strong>计算效率与规模</strong></li>
+</ol>
+<p>典型问题规模：</p>
+<ul>
+<li>流体模拟：$10^6$ - $10^8$ 网格单元</li>
+<li>弹性体FEM：$10^5$ - $10^7$ 四面体单元</li>
+<li>粒子系统：$10^6$ - $10^9$ 粒子</li>
+</ul>
+<p>实时约束：</p>
+<ul>
+<li>游戏：16.67ms/帧 (60 FPS)</li>
+<li>VR：11.11ms/帧 (90 FPS)</li>
+<li>触觉：1ms/帧 (1000 Hz)</li>
+</ul>
+<ol start="3">
+<li><strong>精度与性能的权衡</strong></li>
+</ol>
+<p>需要在多个层面做出选择：</p>
+<ul>
+<li><strong>空间离散化</strong>：一阶 vs 高阶格式（WENO5、谱方法）</li>
+<li><strong>时间积分</strong>：显式（条件稳定）vs 隐式（无条件稳定但需解方程）</li>
+<li><strong>线性求解器</strong>：直接法（精确但$O(n^3)$）vs 迭代法（近似但$O(n)$）</li>
+<li><strong>多重网格策略</strong>：统一网格 vs 自适应网格细化（AMR）</li>
+</ul>
+<ol start="4">
+<li><strong>多物理耦合的复杂性</strong></li>
+</ol>
+<p>真实世界现象往往涉及多个物理过程的耦合：</p>
+<ul>
+<li><strong>流固耦合（FSI）</strong>：血管中的血流、桥梁风振</li>
+<li><strong>热力耦合</strong>：焊接过程、激光加工</li>
+<li><strong>相变过程</strong>：融化、凝固、沸腾</li>
+<li><strong>化学反应</strong>：燃烧、爆炸</li>
+</ul>
+<p>耦合带来的挑战：</p>
+<ul>
+<li>不同时间尺度：流体（ms）vs 传热（s）</li>
+<li>不同空间尺度：宏观流动 vs 微观湍流</li>
+<li>界面追踪：移动边界、拓扑变化</li>
+</ul>
+<ol start="5">
+<li><strong>数值误差累积</strong></li>
+</ol>
+<p>长时间模拟中的误差来源：</p>
+<ul>
+<li><strong>截断误差</strong>：$O(\Delta t^p)$ 其中 $p$ 是方法阶数</li>
+<li><strong>舍入误差</strong>：浮点精度限制（单精度 $\sim 10^{-7}$）</li>
+<li><strong>离散化误差</strong>：连续方程的离散近似</li>
+<li><strong>人工耗散</strong>：数值格式引入的非物理阻尼</li>
+</ul>
+<ol start="6">
+<li><strong>并行化挑战</strong></li>
+</ol>
+<p>现代硬件的复杂性：</p>
+<ul>
+<li><strong>内存墙</strong>：计算速度 &gt;&gt; 内存带宽增长</li>
+<li><strong>异构架构</strong>：CPU + GPU + 专用加速器</li>
+<li><strong>通信开销</strong>：分布式计算中的数据交换</li>
+<li><strong>负载均衡</strong>：动态变化的计算量分布</li>
+</ul>
+<h3 id="114">1.1.4 历史发展与里程碑</h3>
+<p>物理动画的发展历程反映了计算机图形学与计算物理的交叉演进：</p>
+<p><strong>1980年代：开创期</strong></p>
+<ul>
+<li>1983：Reeves的粒子系统（《星际迷航II》）</li>
+<li>1987：Terzopoulos弹性模型，开创物理基础的变形</li>
+<li>1988：Kass &amp; Miller波动方程模拟浅水</li>
+</ul>
+<p><strong>1990年代：基础建立</strong></p>
+<ul>
+<li>1992：Baraff刚体接触处理</li>
+<li>1995：Foster &amp; Metaxas三维Navier-Stokes求解</li>
+<li>1996：Stam稳定流体，引入半拉格朗日方法</li>
+<li>1998：Baraff &amp; Witkin大规模布料模拟</li>
+</ul>
+<p><strong>2000年代：方法成熟</strong></p>
+<ul>
+<li>2001：Fedkiw等人的等势面方法</li>
+<li>2002：Müller SPH流体模拟进入图形学</li>
+<li>2004：Irving等人可逆有限元</li>
+<li>2006：Sifakis等人肌肉模拟</li>
+<li>2007：Narain等人自适应流体</li>
+</ul>
+<p><strong>2010年代：性能突破</strong></p>
+<ul>
+<li>2010：McAdams等人GPU上的多重网格</li>
+<li>2013：Stomakhin等人MPM雪模拟（《冰雪奇缘》）</li>
+<li>2016：Jiang等人APIC传输</li>
+<li>2018：Hu等人MLS-MPM</li>
+</ul>
+<p><strong>2020年代：智能化与可微分</strong></p>
+<ul>
+<li>可微物理引擎：DiffTaichi、Warp</li>
+<li>神经网络加速：学习多重网格、神经算子</li>
+<li>实时光线追踪物理：RTX支持的流体渲染</li>
+</ul>
+<h2 id="12-taichi">1.2 Taichi编程语言与自动并行化</h2>
+<h3 id="121-taichi">1.2.1 Taichi简介</h3>
+<p>Taichi是专为高性能数值计算设计的领域特定语言（DSL），由MIT CSAIL开发，特别适合物理模拟和计算机图形学应用。它的设计理念是"为性能而生，为生产力而活"。</p>
+<p><strong>核心特性</strong>：</p>
+<ol>
+<li>
+<p><strong>Python嵌入式DSL</strong>
+   - 使用Python作为宿主语言，语法友好
+   - 通过装饰器区分Python代码和Taichi核函数
+   - 编译时将Python AST转换为中间表示（IR）
+   - 最终编译为高效的机器码（x64、ARM、CUDA、Metal等）</p>
+</li>
+<li>
+<p><strong>自动并行化</strong>
+   - 编译器自动检测循环中的数据并行性
+   - 无需显式编写并行代码（如OpenMP指令或CUDA kernel）
+   - 智能调度：根据硬件特性选择最优并行策略
+   - 支持嵌套并行和任务并行</p>
+</li>
+<li>
+<p><strong>统一内存模型</strong>
+   - 单一源代码可在CPU/GPU上运行
+   - 自动处理主机-设备内存传输
+   - 虚拟内存抽象隐藏硬件细节
+   - 支持统一内存（Unified Memory）架构</p>
+</li>
+<li>
+<p><strong>即时编译（JIT）</strong>
+   - 运行时编译，可根据实际参数优化
+   - 增量编译：只编译修改的kernel
+   - 编译缓存：避免重复编译
+   - 支持AOT（Ahead-of-Time）编译用于部署</p>
+</li>
+<li>
+<p><strong>高级数据结构</strong>
+   - 稠密和稀疏数据结构的统一接口
+   - 支持多级指针结构（如VDB）
+   - 自动内存管理和垃圾回收
+   - 位打包和量化支持</p>
+</li>
+</ol>
+<h3 id="122">1.2.2 自动并行化原理</h3>
+<p>Taichi的自动并行化建立在严格的编译器分析和运行时优化之上：</p>
+<h4 id="1">1. <strong>数据并行识别</strong></h4>
+<p>编译器通过静态分析识别可并行化的循环：</p>
+<div class="codehilite"><pre><span></span><code><span class="nd">@ti</span><span class="o">.</span><span class="n">kernel</span>
+<span class="k">def</span> <span class="nf">saxpy</span><span class="p">(</span><span class="n">alpha</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">f32</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">template</span><span class="p">(),</span> <span class="n">y</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">template</span><span class="p">()):</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>  <span class="c1"># 最外层循环自动并行化</span>
+        <span class="n">y</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">alpha</span> <span class="o">*</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">+</span> <span class="n">y</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+</code></pre></div>
+
+<p>并行化条件：</p>
+<ul>
+<li>循环迭代间无数据依赖</li>
+<li>无函数副作用</li>
+<li>循环边界在编译时可确定或运行时不变</li>
+</ul>
+<h4 id="2">2. <strong>依赖分析</strong></h4>
+<p>编译器构建依赖图，识别三种数据危险：</p>
+<ul>
+<li>
+<p><strong>RAW (Read-After-Write)</strong>：真依赖
+  <code>python
+  a[i] = b[i] + 1
+  c[i] = a[i] * 2  # 依赖上一行的写入</code></p>
+</li>
+<li>
+<p><strong>WAR (Write-After-Read)</strong>：反依赖
+  <code>python
+  b[i] = a[i] + 1
+  a[i] = c[i] * 2  # 必须在读取后写入</code></p>
+</li>
+<li>
+<p><strong>WAW (Write-After-Write)</strong>：输出依赖
+  <code>python
+  a[i] = b[i] + 1
+  a[i] = c[i] * 2  # 两次写入同一位置</code></p>
+</li>
+</ul>
+<h4 id="3">3. <strong>任务图构建与调度</strong></h4>
+<p>Taichi将程序转换为有向无环图（DAG）：</p>
+<div class="codehilite"><pre><span></span><code>┌─────────────┐     ┌─────────────┐
+│ Kernel A    │     │ Kernel B    │
+│ (可并行)    │     │ (可并行)    │
+└──────┬──────┘     └──────┬──────┘
+       │                   │
+       └────────┬──────────┘
+                │
+         ┌──────┴──────┐
+         │ Kernel C    │
+         │ (依赖A,B)  │
+         └─────────────┘
+</code></pre></div>
+
+<p>调度策略：</p>
+<ul>
+<li><strong>工作窃取（Work Stealing）</strong>：动态负载均衡</li>
+<li><strong>分块执行（Tiling）</strong>：提高缓存局部性</li>
+<li><strong>流水线（Pipelining）</strong>：重叠计算和内存访问</li>
+</ul>
+<h4 id="4">4. <strong>硬件映射优化</strong></h4>
+<p>不同硬件的映射策略：</p>
+<p><strong>CPU优化</strong>：</p>
+<ul>
+<li><strong>SIMD向量化</strong>：使用AVX2/AVX-512指令</li>
+<li><strong>多线程</strong>：每个CPU核心一个工作线程</li>
+<li><strong>NUMA感知</strong>：考虑内存访问局部性</li>
+<li><strong>缓存优化</strong>：循环分块、数据预取</li>
+</ul>
+<div class="codehilite"><pre><span></span><code><span class="c1"># Taichi自动生成类似的优化代码</span>
+<span class="k">for</span> <span class="n">i_outer</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">block_size</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">j_outer</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">m</span><span class="p">,</span> <span class="n">block_size</span><span class="p">):</span>
+        <span class="c1"># 缓存友好的分块计算</span>
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">i_outer</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">i_outer</span> <span class="o">+</span> <span class="n">block_size</span><span class="p">,</span> <span class="n">n</span><span class="p">)):</span>
+            <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">j_outer</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">j_outer</span> <span class="o">+</span> <span class="n">block_size</span><span class="p">,</span> <span class="n">m</span><span class="p">)):</span>
+                <span class="n">C</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span> <span class="o">+=</span> <span class="n">A</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">k</span><span class="p">]</span> <span class="o">*</span> <span class="n">B</span><span class="p">[</span><span class="n">k</span><span class="p">,</span><span class="n">j</span><span class="p">]</span>
+</code></pre></div>
+
+<p><strong>GPU优化</strong>：</p>
+<ul>
+<li><strong>线程块配置</strong>：自动选择grid和block尺寸</li>
+<li><strong>共享内存使用</strong>：缓存频繁访问的数据</li>
+<li><strong>合并访问</strong>：优化全局内存访问模式</li>
+<li><strong>占用率优化</strong>：平衡寄存器使用和并行度</li>
+</ul>
+<div class="codehilite"><pre><span></span><code><span class="c1"># GPU kernel伪代码</span>
+<span class="n">__global__</span> <span class="n">void</span> <span class="n">kernel</span><span class="p">(</span><span class="nb">float</span><span class="o">*</span> <span class="n">data</span><span class="p">,</span> <span class="nb">int</span> <span class="n">n</span><span class="p">)</span> <span class="p">{</span>
+    <span class="nb">int</span> <span class="n">tid</span> <span class="o">=</span> <span class="n">blockIdx</span><span class="o">.</span><span class="n">x</span> <span class="o">*</span> <span class="n">blockDim</span><span class="o">.</span><span class="n">x</span> <span class="o">+</span> <span class="n">threadIdx</span><span class="o">.</span><span class="n">x</span><span class="p">;</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">tid</span> <span class="o">&lt;</span> <span class="n">n</span><span class="p">)</span> <span class="p">{</span>
+        <span class="o">//</span> <span class="n">合并的内存访问</span>
+        <span class="nb">float</span> <span class="n">val</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="n">tid</span><span class="p">];</span>
+        <span class="o">//</span> <span class="n">计算</span><span class="o">...</span>
+        <span class="n">data</span><span class="p">[</span><span class="n">tid</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span><span class="p">;</span>
+    <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h3 id="123">1.2.3 性能模型与分析</h3>
+<h4 id="1_1">1. <strong>理论性能上界</strong></h4>
+<p><strong>Amdahl定律</strong>（固定问题规模）：
+$$S(n) = \frac{1}{(1-p) + \frac{p}{n}}$$
+<strong>Gustafson定律</strong>（扩展问题规模）：
+$$S(n) = n - (n-1)(1-p)$$
+其中：</p>
+<ul>
+<li>$n$：处理器数量</li>
+<li>$p$：可并行化比例</li>
+<li>$S(n)$：加速比</li>
+</ul>
+<h4 id="2-roofline">2. <strong>Roofline模型</strong></h4>
+<p>性能受计算能力和内存带宽限制：
+$$P = \min(P_{\text{peak}}, I \times B_{\text{peak}})$$
+其中：</p>
+<ul>
+<li>$P$：实际性能（FLOPS）</li>
+<li>$P_{\text{peak}}$：峰值计算性能</li>
+<li>$I$：算术强度（FLOPs/byte）</li>
+<li>$B_{\text{peak}}$：峰值内存带宽</li>
+</ul>
+<p>关键指标：</p>
+<ul>
+<li><strong>计算密集型</strong>：$I &gt; \frac{P_{\text{peak}}}{B_{\text{peak}}}$</li>
+<li><strong>内存密集型</strong>：$I &lt; \frac{P_{\text{peak}}}{B_{\text{peak}}}$</li>
+</ul>
+<h4 id="3_1">3. <strong>实际性能考量</strong></h4>
+<p><strong>内存层级影响</strong>：</p>
+<div class="codehilite"><pre><span></span><code>寄存器：~1 cycle
+L1 缓存：~4 cycles  
+L2 缓存：~12 cycles
+L3 缓存：~40 cycles
+主内存：~200 cycles
+</code></pre></div>
+
+<p><strong>有效带宽计算</strong>：
+$$B_{\text{eff}} = \frac{\text{有用数据量}}{\text{传输时间}} \times \text{缓存命中率}$$
+<strong>并行效率</strong>：
+$$E = \frac{S(n)}{n} = \frac{T_1}{n \times T_n}$$</p>
+<h3 id="124-taichi">1.2.4 Taichi编译流程</h3>
+<p>理解Taichi的编译流程有助于编写高效代码：</p>
+<div class="codehilite"><pre><span></span><code>Python AST → Taichi IR → 优化 → 后端代码生成
+    ↓           ↓         ↓            ↓
+ 类型推断    循环分析   向量化    LLVM/CUDA/Metal
+</code></pre></div>
+
+<p><strong>编译阶段</strong>：</p>
+<ol>
+<li>
+<p><strong>前端分析</strong>
+   - Python AST解析
+   - 类型推断（静态+动态）
+   - 语义检查</p>
+</li>
+<li>
+<p><strong>中间优化</strong>
+   - 常量折叠
+   - 死代码消除
+   - 循环优化（展开、融合、分裂）
+   - 公共子表达式消除</p>
+</li>
+<li>
+<p><strong>并行化变换</strong>
+   - 循环并行化分析
+   - 数据布局优化
+   - 同步插入</p>
+</li>
+<li>
+<p><strong>后端生成</strong>
+   - LLVM IR生成（CPU）
+   - PTX生成（NVIDIA GPU）
+   - SPIR-V生成（Vulkan）
+   - Metal Shader（Apple GPU）</p>
+</li>
+</ol>
+<h3 id="125">1.2.5 高级并行模式</h3>
+<p>Taichi支持多种高级并行模式：</p>
+<h4 id="1_2">1. <strong>归约操作</strong></h4>
+<div class="codehilite"><pre><span></span><code><span class="nd">@ti</span><span class="o">.</span><span class="n">kernel</span>
+<span class="k">def</span> <span class="nf">reduce_sum</span><span class="p">(</span><span class="n">arr</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">template</span><span class="p">())</span> <span class="o">-&gt;</span> <span class="n">ti</span><span class="o">.</span><span class="n">f32</span><span class="p">:</span>
+    <span class="nb">sum</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">arr</span><span class="p">:</span>
+        <span class="nb">sum</span> <span class="o">+=</span> <span class="n">arr</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>  <span class="c1"># 自动并行归约</span>
+    <span class="k">return</span> <span class="nb">sum</span>
+</code></pre></div>
+
+<p>编译器生成的并行归约树：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">Level</span><span class="w"> </span><span class="mi">0</span><span class="err">:</span><span class="w"> </span><span class="o">[</span><span class="n">a0</span><span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="n">a1</span><span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="n">a2</span><span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="n">a3</span><span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="n">a4</span><span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="n">a5</span><span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="n">a6</span><span class="o">]</span><span class="w"> </span><span class="o">[</span><span class="n">a7</span><span class="o">]</span>
+<span class="w">           </span><span class="err">\</span><span class="w">  </span><span class="o">/</span><span class="w">      </span><span class="err">\</span><span class="w">  </span><span class="o">/</span><span class="w">      </span><span class="err">\</span><span class="w">  </span><span class="o">/</span><span class="w">      </span><span class="err">\</span><span class="w">  </span><span class="o">/</span>
+<span class="k">Level</span><span class="w"> </span><span class="mi">1</span><span class="err">:</span><span class="w">   </span><span class="o">[</span><span class="n">s01</span><span class="o">]</span><span class="w">    </span><span class="o">[</span><span class="n">s23</span><span class="o">]</span><span class="w">    </span><span class="o">[</span><span class="n">s45</span><span class="o">]</span><span class="w">    </span><span class="o">[</span><span class="n">s67</span><span class="o">]</span>
+<span class="w">              </span><span class="err">\</span><span class="w">      </span><span class="o">/</span><span class="w">          </span><span class="err">\</span><span class="w">      </span><span class="o">/</span>
+<span class="k">Level</span><span class="w"> </span><span class="mi">2</span><span class="err">:</span><span class="w">       </span><span class="o">[</span><span class="n">s03</span><span class="o">]</span><span class="w">             </span><span class="o">[</span><span class="n">s47</span><span class="o">]</span>
+<span class="w">                   </span><span class="err">\</span><span class="w">              </span><span class="o">/</span>
+<span class="k">Level</span><span class="w"> </span><span class="mi">3</span><span class="err">:</span><span class="w">            </span><span class="o">[</span><span class="n">total_sum</span><span class="o">]</span>
+</code></pre></div>
+
+<h4 id="2_1">2. <strong>扫描（前缀和）</strong></h4>
+<div class="codehilite"><pre><span></span><code><span class="nd">@ti</span><span class="o">.</span><span class="n">kernel</span>
+<span class="k">def</span> <span class="nf">prefix_sum</span><span class="p">(</span><span class="n">arr</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">template</span><span class="p">(),</span> <span class="n">out</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">template</span><span class="p">()):</span>
+    <span class="c1"># Taichi自动实现并行前缀和</span>
+    <span class="n">ti</span><span class="o">.</span><span class="n">scan</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">ti</span><span class="o">.</span><span class="n">add</span><span class="p">)</span>
+</code></pre></div>
+
+<h4 id="3_2">3. <strong>模板元编程</strong></h4>
+<div class="codehilite"><pre><span></span><code><span class="nd">@ti</span><span class="o">.</span><span class="n">kernel</span>
+<span class="k">def</span> <span class="nf">process_dimension</span><span class="p">(</span><span class="n">field</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">template</span><span class="p">()):</span>
+    <span class="k">for</span> <span class="n">I</span> <span class="ow">in</span> <span class="n">ti</span><span class="o">.</span><span class="n">grouped</span><span class="p">(</span><span class="n">field</span><span class="p">):</span>  <span class="c1"># 维度无关的迭代</span>
+        <span class="k">if</span> <span class="n">ti</span><span class="o">.</span><span class="n">static</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">dim</span><span class="p">()</span> <span class="o">==</span> <span class="mi">2</span><span class="p">):</span>
+            <span class="c1"># 2D特定优化</span>
+            <span class="n">field</span><span class="p">[</span><span class="n">I</span><span class="p">]</span> <span class="o">=</span> <span class="n">I</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">I</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">elif</span> <span class="n">ti</span><span class="o">.</span><span class="n">static</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">dim</span><span class="p">()</span> <span class="o">==</span> <span class="mi">3</span><span class="p">):</span>
+            <span class="c1"># 3D特定优化</span>
+            <span class="n">field</span><span class="p">[</span><span class="n">I</span><span class="p">]</span> <span class="o">=</span> <span class="n">I</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">I</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">I</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+</code></pre></div>
+
+<h3 id="126">1.2.6 性能调优技巧</h3>
+<ol>
+<li><strong>减少内核启动开销</strong>
+   ```python
+   # 坏：多次kernel调用
+   for i in range(100):
+       update_step()</li>
+</ol>
+<p># 好：批量处理
+   @ti.kernel
+   def update_steps(n: ti.i32):
+       for step in range(n):
+           # 所有计算在一个kernel中
+   ```</p>
+<ol start="2">
+<li>
+<p><strong>利用共享内存（GPU）</strong>
+   <code>python
+   @ti.kernel
+   def matmul_tiled(A: ti.template(), B: ti.template(), C: ti.template()):
+       ti.block_local(A_shared, B_shared)  # 声明共享内存
+       # 分块矩阵乘法实现</code></p>
+</li>
+<li>
+<p><strong>避免分支分歧</strong>
+   <code>python
+   # 使用条件赋值代替if-else
+   result = ti.select(condition, value_true, value_false)</code></p>
+</li>
+<li>
+<p><strong>内存访问优化</strong>
+   <code>python
+   # 结构体数组（SoA）布局
+   particle_x = ti.field(ti.f32, shape=n)
+   particle_y = ti.field(ti.f32, shape=n)
+   # 而非数组结构体（AoS）</code></p>
+</li>
+</ol>
+<h2 id="13-dopoop">1.3 面向数据的编程（DOP）与面向对象编程（OOP）</h2>
+<h3 id="131-dop">1.3.1 DOP核心思想</h3>
+<p>面向数据的编程关注数据布局和访问模式，以优化缓存性能：</p>
+<ol>
+<li><strong>结构体数组（SoA）vs 数组结构体（AoS）</strong>：
+   ```python
+   # AoS（缓存不友好）
+   particles = [(x0,y0,z0,vx0,vy0,vz0), (x1,y1,z1,vx1,vy1,vz1), ...]</li>
+</ol>
+<p># SoA（缓存友好）
+   positions_x = [x0, x1, x2, ...]
+   positions_y = [y0, y1, y2, ...]
+   velocities_x = [vx0, vx1, vx2, ...]
+   ```</p>
+<ol start="2">
+<li>
+<p><strong>内存访问局部性</strong>：
+   - 空间局部性：连续访问相邻内存
+   - 时间局部性：重复访问相同数据</p>
+</li>
+<li>
+<p><strong>缓存行优化</strong>（典型64字节）：
+$$\text{缓存命中率} = \frac{\text{缓存命中次数}}{\text{总访问次数}}$$</p>
+</li>
+</ol>
+<h3 id="132-oop">1.3.2 OOP在物理引擎中的局限</h3>
+<p>传统OOP设计可能导致性能问题：</p>
+<ol>
+<li><strong>虚函数开销</strong>：间接跳转破坏CPU流水线</li>
+<li><strong>对象分散</strong>：堆分配导致内存碎片</li>
+<li><strong>缓存不友好</strong>：对象内部数据可能跨越多个缓存行</li>
+</ol>
+<h3 id="133-taichidop">1.3.3 Taichi中的DOP实践</h3>
+<p>Taichi提供的DOP工具：</p>
+<ol>
+<li>
+<p><strong>场（Field）</strong>：高效的多维数组
+   <code>python
+   density = ti.field(dtype=ti.f32, shape=(nx, ny, nz))
+   velocity = ti.Vector.field(3, dtype=ti.f32, shape=(nx, ny, nz))</code></p>
+</li>
+<li>
+<p><strong>稀疏数据结构</strong>：
+   <code>python
+   block = ti.root.pointer(ti.ijk, (bx, by, bz))
+   block.dense(ti.ijk, (8, 8, 8)).place(density)</code></p>
+</li>
+<li>
+<p><strong>数据布局控制</strong>：
+   - <code>ti.layout.aos</code>：数组结构体
+   - <code>ti.layout.soa</code>：结构体数组</p>
+</li>
+</ol>
+<h2 id="14">1.4 元编程技巧与调试方法</h2>
+<h3 id="141-taichi">1.4.1 Taichi中的元编程</h3>
+<p>元编程允许在编译时生成和优化代码：</p>
+<ol>
+<li>
+<p><strong>模板元编程</strong>：
+   <code>python
+   @ti.func
+   def vector_norm(v, p: ti.template()):
+       if ti.static(p == 2):
+           return ti.sqrt(v.dot(v))  # L2范数，编译时优化
+       elif ti.static(p == 1):
+           return ti.abs(v).sum()    # L1范数</code></p>
+</li>
+<li>
+<p><strong>编译时常量折叠</strong>：
+   <code>python
+   @ti.kernel
+   def compute():
+       for i in range(ti.static(N)):  # N在编译时确定
+           result[i] = ti.static(2 * pi) * data[i]</code></p>
+</li>
+<li>
+<p><strong>维度无关编程</strong>：
+   <code>python
+   @ti.kernel
+   def laplacian(f: ti.template(), L: ti.template()):
+       for I in ti.grouped(f):
+           L[I] = 0.0
+           for d in ti.static(range(f.n)):
+               L[I] += f[I + ti.Vector.unit(d, f.n)] + \
+                       f[I - ti.Vector.unit(d, f.n)] - 2 * f[I]</code></p>
+</li>
+</ol>
+<h3 id="142">1.4.2 调试技巧</h3>
+<ol>
+<li>
+<p><strong>断言与边界检查</strong>：
+   <code>python
+   @ti.kernel
+   def safe_access(arr: ti.template(), idx: int):
+       ti.assert(0 &lt;= idx &lt; arr.shape[0], "Index out of bounds")
+       return arr[idx]</code></p>
+</li>
+<li>
+<p><strong>打印调试</strong>：
+   <code>python
+   @ti.kernel
+   def debug_kernel():
+       for i in range(10):
+           if i == 5:
+               print(f"Debug: i={i}, value={data[i]}")</code></p>
+</li>
+<li>
+<p><strong>可视化调试</strong>：使用Taichi的GUI系统实时显示模拟状态</p>
+</li>
+</ol>
+<h3 id="143">1.4.3 性能分析工具</h3>
+<ol>
+<li>
+<p><strong>计时工具</strong>：
+   <code>python
+   ti.profiler.clear_kernel_profiler_info()
+   # 运行kernel
+   ti.profiler.print_kernel_profiler_info()</code></p>
+</li>
+<li>
+<p><strong>内存分析</strong>：
+   - 峰值内存使用
+   - 内存分配模式
+   - 缓存命中率</p>
+</li>
+<li>
+<p><strong>性能指标</strong>：
+   - FLOPS（每秒浮点运算数）
+   - 带宽利用率
+   - 并行效率</p>
+</li>
+</ol>
+<h2 id="15">1.5 本章小结</h2>
+<p>本章介绍了基于物理的动画的基础概念和Taichi编程语言的核心特性：</p>
+<ol>
+<li><strong>物理动画原理</strong>：通过数值求解物理方程生成逼真动画，核心是牛顿运动定律和连续介质方程</li>
+<li><strong>Taichi自动并行化</strong>：基于依赖分析和任务图的自动并行，支持CPU/GPU统一编程</li>
+<li><strong>DOP编程范式</strong>：关注数据布局和缓存优化，使用SoA而非AoS，提高内存访问效率</li>
+<li><strong>元编程技术</strong>：编译时优化、模板编程、维度无关算法设计</li>
+<li><strong>调试与优化</strong>：使用断言、打印、可视化和性能分析工具</li>
+</ol>
+<p>关键公式回顾：</p>
+<ul>
+<li>CFL条件：$\Delta t \leq C \frac{\Delta x}{|\mathbf{v}|_{\max}}$</li>
+<li>Amdahl定律：$S(n) = \frac{1}{(1-p) + \frac{p}{n}}$</li>
+<li>计算密度：$I = \frac{\text{浮点运算数}}{\text{内存访问字节数}}$</li>
+</ul>
+<p>掌握这些基础知识后，你已经准备好深入学习后续章节的具体物理模拟算法。</p>
+<h2 id="16">1.6 练习题</h2>
+<h3 id="_1">基础题</h3>
+<p><strong>练习1.1</strong>：推导一维波动方程的CFL条件。已知波动方程：
+$$\frac{\partial^2 u}{\partial t^2} = c^2 \frac{\partial^2 u}{\partial x^2}$$
+其中 $c$ 是波速。使用显式有限差分格式，推导数值稳定性条件。</p>
+<p><em>Hint</em>：考虑von Neumann稳定性分析，设 $u_j^n = \xi^n e^{ik j\Delta x}$</p>
+<details>
+<summary>答案</summary>
+<p>使用中心差分离散：
+$$\frac{u_j^{n+1} - 2u_j^n + u_j^{n-1}}{(\Delta t)^2} = c^2 \frac{u_{j+1}^n - 2u_j^n + u_{j-1}^n}{(\Delta x)^2}$$
+代入 $u_j^n = \xi^n e^{ikj\Delta x}$：
+$$\frac{\xi^{n+1} - 2\xi^n + \xi^{n-1}}{(\Delta t)^2} = c^2 \frac{e^{ik\Delta x} - 2 + e^{-ik\Delta x}}{(\Delta x)^2}$$
+利用 $e^{ik\Delta x} + e^{-ik\Delta x} = 2\cos(k\Delta x)$：
+$$\xi^{n+1} - 2\xi^n + \xi^{n-1} = -4c^2\frac{(\Delta t)^2}{(\Delta x)^2}\sin^2\left(\frac{k\Delta x}{2}\right)\xi^n$$
+设 $\xi^n = r^n$，得特征方程：
+$$r^2 - 2r + 1 = -4c^2\frac{(\Delta t)^2}{(\Delta x)^2}\sin^2\left(\frac{k\Delta x}{2}\right)$$
+为保证稳定性，需要 $|r| \leq 1$，这要求：
+$$c\frac{\Delta t}{\Delta x} \leq 1$$
+这就是一维波动方程的CFL条件。</p>
+</details>
+<p><strong>练习1.2</strong>：分析以下两种数据布局的缓存性能差异。假设有100万个粒子，每个粒子有位置(x,y,z)和速度(vx,vy,vz)，缓存行大小64字节，float占4字节。计算更新所有粒子x坐标时的缓存命中率。</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 布局A</span>
+<span class="n">particles</span> <span class="o">=</span> <span class="p">[(</span><span class="n">x0</span><span class="p">,</span><span class="n">y0</span><span class="p">,</span><span class="n">z0</span><span class="p">,</span><span class="n">vx0</span><span class="p">,</span><span class="n">vy0</span><span class="p">,</span><span class="n">vz0</span><span class="p">),</span> <span class="p">(</span><span class="n">x1</span><span class="p">,</span><span class="n">y1</span><span class="p">,</span><span class="n">z1</span><span class="p">,</span><span class="n">vx1</span><span class="p">,</span><span class="n">vy1</span><span class="p">,</span><span class="n">vz1</span><span class="p">),</span> <span class="o">...</span><span class="p">]</span>
+
+<span class="c1"># 布局B  </span>
+<span class="n">pos_x</span> <span class="o">=</span> <span class="p">[</span><span class="n">x0</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+<span class="n">pos_y</span> <span class="o">=</span> <span class="p">[</span><span class="n">y0</span><span class="p">,</span> <span class="n">y1</span><span class="p">,</span> <span class="n">y2</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+<span class="c1"># ...其他分量类似</span>
+</code></pre></div>
+
+<p><em>Hint</em>：计算每次缓存行加载能使用多少有效数据</p>
+<details>
+<summary>答案</summary>
+<p><strong>布局A（AoS）分析</strong>：</p>
+<ul>
+<li>每个粒子占用：6 × 4 = 24字节</li>
+<li>每个缓存行(64字节)可容纳：64 ÷ 24 ≈ 2.67个粒子</li>
+<li>实际每个缓存行容纳2个完整粒子 + 0.67个部分粒子</li>
+<li>更新x坐标时，每个缓存行只使用2个float（8字节）</li>
+<li>缓存利用率：8 ÷ 64 = 12.5%</li>
+</ul>
+<p><strong>布局B（SoA）分析</strong>：</p>
+<ul>
+<li>pos_x数组连续存储所有x坐标</li>
+<li>每个缓存行可容纳：64 ÷ 4 = 16个float</li>
+<li>更新x坐标时，整个缓存行都是有效数据</li>
+<li>缓存利用率：64 ÷ 64 = 100%</li>
+</ul>
+<p>结论：布局B的缓存效率是布局A的8倍。对于100万粒子，布局A需要约50万次缓存行加载，布局B只需约6.25万次。</p>
+</details>
+<p><strong>练习1.3</strong>：使用Amdahl定律分析以下场景：一个物理引擎中，碰撞检测占总时间的30%且不可并行化，物理积分占60%可完全并行化，渲染占10%可并行化80%。计算使用8核CPU的理论加速比。</p>
+<p><em>Hint</em>：分别计算各部分的加速贡献</p>
+<details>
+<summary>答案</summary>
+<p>根据Amdahl定律的推广形式：</p>
+<p>总执行时间 = 串行部分 + 并行部分/核心数</p>
+<p>原始时间分配：</p>
+<ul>
+<li>碰撞检测：30%（串行）</li>
+<li>物理积分：60%（完全并行）</li>
+<li>渲染：10%（80%可并行，20%串行）</li>
+</ul>
+<p>使用8核后的时间：</p>
+<ul>
+<li>碰撞检测：0.30（不变）</li>
+<li>物理积分：0.60 / 8 = 0.075</li>
+<li>渲染：0.10 × 0.20 + 0.10 × 0.80 / 8 = 0.02 + 0.01 = 0.03</li>
+</ul>
+<p>总时间：0.30 + 0.075 + 0.03 = 0.405</p>
+<p>理论加速比：1.0 / 0.405 ≈ 2.47</p>
+<p>这说明即使有8个核心，由于碰撞检测的串行瓶颈，整体加速比只有2.47倍。</p>
+</details>
+<h3 id="_2">挑战题</h3>
+<p><strong>练习1.4</strong>：设计一个稀疏网格数据结构，支持：(1)快速插入/删除活跃块，(2)高效遍历所有活跃单元，(3)O(1)的随机访问。分析你的设计的时间和空间复杂度。</p>
+<p><em>Hint</em>：考虑结合哈希表和分层结构</p>
+<details>
+<summary>答案</summary>
+<p><strong>设计方案：分层稀疏网格</strong></p>
+<div class="codehilite"><pre><span></span><code>Level 0: 哈希表（块坐标 → 块指针）
+Level 1: 块（8×8×8密集数组）
+</code></pre></div>
+
+<p>数据结构：</p>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">SparseGrid</span><span class="p">:</span>
+    <span class="n">blocks</span><span class="p">:</span> <span class="n">HashMap</span><span class="o">&lt;</span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">,</span><span class="n">k</span><span class="p">),</span> <span class="n">Block</span><span class="o">&gt;</span>
+    <span class="n">active_blocks</span><span class="p">:</span> <span class="n">LinkedList</span><span class="o">&lt;</span><span class="n">Block</span><span class="o">&gt;</span>
+
+<span class="k">class</span> <span class="nc">Block</span><span class="p">:</span>
+    <span class="n">data</span><span class="p">:</span> <span class="n">array</span><span class="p">[</span><span class="mi">8</span><span class="p">][</span><span class="mi">8</span><span class="p">][</span><span class="mi">8</span><span class="p">]</span>
+    <span class="n">mask</span><span class="p">:</span> <span class="n">uint64</span>  <span class="c1"># 位掩码标记活跃单元</span>
+    <span class="n">list_node</span><span class="p">:</span> <span class="n">ListNode</span>  <span class="c1"># 在active_blocks中的节点</span>
+</code></pre></div>
+
+<p>操作分析：</p>
+<ol>
+<li>
+<p><strong>插入块</strong>：O(1)
+   - 哈希表插入：O(1)平均
+   - 链表插入：O(1)</p>
+</li>
+<li>
+<p><strong>删除块</strong>：O(1)
+   - 哈希表删除：O(1)平均
+   - 链表删除：O(1)（已知节点）</p>
+</li>
+<li>
+<p><strong>随机访问</strong>：O(1)
+   - 计算块坐标：(i//8, j//8, k//8)
+   - 哈希查找：O(1)平均
+   - 数组访问：O(1)</p>
+</li>
+<li>
+<p><strong>遍历活跃单元</strong>：O(活跃单元数)
+   - 遍历active_blocks链表
+   - 使用位掩码跳过空单元</p>
+</li>
+</ol>
+<p>空间复杂度：O(活跃块数 × 512)</p>
+<ul>
+<li>每块512个单元，但通过位掩码压缩</li>
+<li>哈希表开销：O(活跃块数)</li>
+</ul>
+<p>优化：使用内存池减少分配开销，使用SIMD处理位掩码。</p>
+</details>
+<p><strong>练习1.5</strong>：推导三维不可压缩Navier-Stokes方程的压力泊松方程。从动量方程出发，说明为什么需要求解压力，以及如何保证速度场的无散度条件。</p>
+<p><em>Hint</em>：对动量方程取散度，利用不可压缩条件</p>
+<details>
+<summary>答案</summary>
+<p>从不可压缩Navier-Stokes方程出发：
+$$\frac{\partial \mathbf{v}}{\partial t} + (\mathbf{v} \cdot \nabla)\mathbf{v} = -\frac{1}{\rho}\nabla p + \nu\nabla^2\mathbf{v} + \mathbf{g}$$
+不可压缩条件：
+$$\nabla \cdot \mathbf{v} = 0$$
+对动量方程两边取散度：
+$$\frac{\partial}{\partial t}(\nabla \cdot \mathbf{v}) + \nabla \cdot [(\mathbf{v} \cdot \nabla)\mathbf{v}] = -\frac{1}{\rho}\nabla^2 p + \nu\nabla^2(\nabla \cdot \mathbf{v}) + \nabla \cdot \mathbf{g}$$
+由于 $\nabla \cdot \mathbf{v} = 0$ 且 $\frac{\partial}{\partial t}(\nabla \cdot \mathbf{v}) = 0$：
+$$\nabla \cdot [(\mathbf{v} \cdot \nabla)\mathbf{v}] = -\frac{1}{\rho}\nabla^2 p$$
+展开左边（使用张量记号）：
+$$\nabla \cdot [(\mathbf{v} \cdot \nabla)\mathbf{v}] = \frac{\partial}{\partial x_i}\left(v_j\frac{\partial v_i}{\partial x_j}\right) = \frac{\partial v_j}{\partial x_i}\frac{\partial v_i}{\partial x_j}$$
+因此压力泊松方程为：
+$$\nabla^2 p = -\rho \frac{\partial v_i}{\partial x_j}\frac{\partial v_j}{\partial x_i}$$
+在离散形式中，这保证了投影后的速度场满足无散度条件。压力作为拉格朗日乘子，强制执行不可压缩约束。</p>
+</details>
+<p><strong>练习1.6</strong>：分析并比较显式和隐式时间积分在弹簧-质点系统中的数值色散关系。推导两种方法的相速度误差。</p>
+<p><em>Hint</em>：考虑谐波解 $x(t) = A e^{i\omega t}$</p>
+<details>
+<summary>答案</summary>
+<p>考虑单自由度弹簧系统：$m\ddot{x} + kx = 0$，解析频率 $\omega_0 = \sqrt{k/m}$</p>
+<p><strong>显式Euler</strong>：
+$$\frac{x^{n+1} - 2x^n + x^{n-1}}{\Delta t^2} = -\omega_0^2 x^n$$
+设 $x^n = e^{i\omega_h n\Delta t}$，代入得：
+$$\frac{e^{i\omega_h\Delta t} - 2 + e^{-i\omega_h\Delta t}}{\Delta t^2} = -\omega_0^2$$</p>
+<p>$$\frac{2(\cos(\omega_h\Delta t) - 1)}{\Delta t^2} = -\omega_0^2$$</p>
+<p>$$\cos(\omega_h\Delta t) = 1 - \frac{\omega_0^2\Delta t^2}{2}$$
+对于小 $\Delta t$，Taylor展开：
+$$\omega_h = \omega_0\left(1 - \frac{\omega_0^2\Delta t^2}{24} + O(\Delta t^4)\right)$$
+相速度误差：$\frac{\omega_h - \omega_0}{\omega_0} \approx -\frac{\omega_0^2\Delta t^2}{24}$（二阶精度）</p>
+<p><strong>隐式Euler（梯形规则）</strong>：
+$$\frac{x^{n+1} - 2x^n + x^{n-1}}{\Delta t^2} = -\omega_0^2\frac{x^{n+1} + 2x^n + x^{n-1}}{4}$$
+类似推导得：
+$$\omega_h = \omega_0\left(1 + \frac{\omega_0^2\Delta t^2}{24} + O(\Delta t^4)\right)$$
+相速度误差：$\frac{\omega_h - \omega_0}{\omega_0} \approx +\frac{\omega_0^2\Delta t^2}{24}$</p>
+<p>结论：</p>
+<ul>
+<li>显式方法：数值频率偏低（数值阻尼）</li>
+<li>隐式方法：数值频率偏高（数值刚化）</li>
+<li>两者都是二阶精度，但误差符号相反</li>
+</ul>
+</details>
+<p><strong>练习1.7</strong>：设计一个自适应时间步算法，基于局部截断误差估计动态调整时间步长。考虑精度要求和稳定性约束。</p>
+<p><em>Hint</em>：使用嵌入式Runge-Kutta方法进行误差估计</p>
+<details>
+<summary>答案</summary>
+<p><strong>自适应时间步算法设计</strong></p>
+<p>使用RK45（Runge-Kutta-Fehlberg）方法：</p>
+<ol>
+<li>
+<p><strong>误差估计</strong>：
+   同时计算4阶和5阶解：
+$$\mathbf{x}_4 = \mathbf{x}_n + \Delta t\sum_{i=1}^{6} b_i^{(4)} \mathbf{k}_i$$
+   $$\mathbf{x}_5 = \mathbf{x}_n + \Delta t\sum_{i=1}^{6} b_i^{(5)} \mathbf{k}_i$$
+局部误差估计：
+$$\mathbf{e} = \mathbf{x}_5 - \mathbf{x}_4 = \Delta t\sum_{i=1}^{6} (b_i^{(5)} - b_i^{(4)}) \mathbf{k}_i$$</p>
+</li>
+<li>
+<p><strong>误差范数</strong>：
+$$E = \sqrt{\frac{1}{N}\sum_{j=1}^{N}\left(\frac{e_j}{\text{tol}_{\text{abs}} + |\mathbf{x}_j|\cdot\text{tol}_{\text{rel}}}\right)^2}$$</p>
+</li>
+<li>
+<p><strong>时间步调整</strong>：
+$$\Delta t_{\text{new}} = \Delta t \cdot \min\left(\alpha_{\max}, \max\left(\alpha_{\min}, \beta\left(\frac{1}{E}\right)^{1/5}\right)\right)$$
+其中：</p>
+</li>
+</ol>
+<ul>
+<li>$\beta = 0.9$（安全系数）</li>
+<li>$\alpha_{\min} = 0.2$，$\alpha_{\max} = 5.0$（限制变化率）</li>
+</ul>
+<ol start="4">
+<li>
+<p><strong>稳定性约束</strong>：
+$$\Delta t_{\text{stable}} = \text{CFL} \cdot \min\left(\frac{\Delta x}{|\mathbf{v}|_{\max}}, \frac{2}{\omega_{\max}}\right)$$
+最终：$\Delta t = \min(\Delta t_{\text{new}}, \Delta t_{\text{stable}})$</p>
+</li>
+<li>
+<p><strong>拒绝/接受策略</strong>：
+   - 若 $E &gt; 1$：拒绝当前步，减小时间步重算
+   - 若 $E \leq 1$：接受结果，调整下一步时间步</p>
+</li>
+</ol>
+<p>算法复杂度：每步需要6次函数评估（RK45），但通过自适应可以使用更大的平均时间步。</p>
+</details>
+<p><strong>练习1.8</strong>：推导并实现一个保辛（symplectic）的时间积分器用于哈密顿系统。证明你的方法保持相空间体积。</p>
+<p><em>Hint</em>：考虑Störmer-Verlet方法或隐式中点法</p>
+<details>
+<summary>答案</summary>
+<p><strong>保辛积分器：Störmer-Verlet方法</strong></p>
+<p>对于哈密顿系统：
+$$\dot{\mathbf{q}} = \frac{\partial H}{\partial \mathbf{p}}, \quad \dot{\mathbf{p}} = -\frac{\partial H}{\partial \mathbf{q}}$$
+可分离哈密顿量：$H(\mathbf{q}, \mathbf{p}) = T(\mathbf{p}) + V(\mathbf{q})$</p>
+<p>Störmer-Verlet格式：
+$$\mathbf{p}_{n+1/2} = \mathbf{p}_n - \frac{\Delta t}{2}\nabla V(\mathbf{q}_n)$$
+$$\mathbf{q}_{n+1} = \mathbf{q}_n + \Delta t \nabla T(\mathbf{p}_{n+1/2})$$
+$$\mathbf{p}_{n+1} = \mathbf{p}_{n+1/2} - \frac{\Delta t}{2}\nabla V(\mathbf{q}_{n+1})$$
+<strong>证明保辛性</strong>：</p>
+<p>定义相空间映射：$\Phi: (\mathbf{q}_n, \mathbf{p}_n) \mapsto (\mathbf{q}_{n+1}, \mathbf{p}_{n+1})$</p>
+<p>计算Jacobian矩阵：
+$$J = \frac{\partial(\mathbf{q}_{n+1}, \mathbf{p}_{n+1})}{\partial(\mathbf{q}_n, \mathbf{p}_n)} = \begin{pmatrix}
+\frac{\partial \mathbf{q}_{n+1}}{\partial \mathbf{q}_n} &amp; \frac{\partial \mathbf{q}_{n+1}}{\partial \mathbf{p}_n} \
+\frac{\partial \mathbf{p}_{n+1}}{\partial \mathbf{q}_n} &amp; \frac{\partial \mathbf{p}_{n+1}}{\partial \mathbf{p}_n}
+\end{pmatrix}$$
+通过链式法则计算各分块：
+$$\frac{\partial \mathbf{q}_{n+1}}{\partial \mathbf{q}_n} = I + \Delta t \nabla^2 T \cdot \frac{\partial \mathbf{p}_{n+1/2}}{\partial \mathbf{q}_n}$$
+$$\frac{\partial \mathbf{p}_{n+1/2}}{\partial \mathbf{q}_n} = -\frac{\Delta t}{2}\nabla^2 V(\mathbf{q}_n)$$
+可以验证：$J^T \Omega J = \Omega$，其中 $\Omega = \begin{pmatrix} 0 &amp; I \ -I &amp; 0 \end{pmatrix}$</p>
+<p>因此 $\det(J) = 1$，保持相空间体积。</p>
+<p><strong>能量误差分析</strong>：
+虽然不精确保持能量，但能量误差有界：
+$$|H(\mathbf{q}_{n+1}, \mathbf{p}_{n+1}) - H(\mathbf{q}_n, \mathbf{p}_n)| = O(\Delta t^2)$$</p>
+<p>且长时间演化中能量不会系统性漂移。</p>
+</details>
+<h2 id="17">1.7 常见陷阱与错误</h2>
+<h3 id="171">1.7.1 数值稳定性陷阱</h3>
+<ol>
+<li><strong>忽视CFL条件</strong>
+   ```python
+   # 错误：固定时间步可能违反CFL
+   dt = 0.01  # 固定值</li>
+</ol>
+<p># 正确：动态检查CFL
+   dt = min(0.01, CFL * dx / max_velocity)
+   ```</p>
+<ol start="2">
+<li><strong>显式积分的刚性问题</strong>
+   - 症状：需要极小时间步才能稳定
+   - 解决：使用隐式或半隐式方法
+   - 示例：弹簧刚度 $k &gt; 10^4$ 时，显式方法需要 $\Delta t &lt; 10^{-3}$</li>
+</ol>
+<h3 id="172">1.7.2 并行化陷阱</h3>
+<ol>
+<li><strong>数据竞争</strong>
+   ```python
+   # 错误：多线程同时写入
+   @ti.kernel
+   def update():
+       for i in range(n):
+           grid[i] += grid[i-1]  # 依赖关系！</li>
+</ol>
+<p># 正确：使用双缓冲
+   @ti.kernel
+   def update():
+       for i in range(n):
+           grid_new[i] = grid[i] + grid[i-1]
+   ```</p>
+<ol start="2">
+<li>
+<p><strong>伪共享（False Sharing）</strong>
+   - 不同线程访问同一缓存行的不同数据
+   - 解决：填充数据结构至缓存行边界</p>
+</li>
+<li>
+<p><strong>负载不均衡</strong>
+   - 粒子分布不均导致某些线程空闲
+   - 解决：动态负载均衡或空间划分</p>
+</li>
+</ol>
+<h3 id="173">1.7.3 内存访问陷阱</h3>
+<ol>
+<li><strong>缓存不友好的访问模式</strong>
+   ```python
+   # 错误：列优先访问行优先数组
+   for j in range(ny):
+       for i in range(nx):
+           process(array[i][j])  # 跨步访问</li>
+</ol>
+<p># 正确：匹配存储顺序
+   for i in range(nx):
+       for j in range(ny):
+           process(array[i][j])  # 连续访问
+   ```</p>
+<ol start="2">
+<li><strong>内存泄漏</strong>
+   - 忘记释放临时分配的大数组
+   - 循环引用导致垃圾回收失效</li>
+</ol>
+<h3 id="174">1.7.4 浮点精度陷阱</h3>
+<ol>
+<li><strong>累积误差</strong>
+   ```python
+   # 错误：小量累加到大量
+   total = 1e6
+   for i in range(1000000):
+       total += 1e-6  # 精度损失</li>
+</ol>
+<p># 正确：Kahan求和算法
+   total = 1e6
+   c = 0.0
+   for i in range(1000000):
+       y = 1e-6 - c
+       t = total + y
+       c = (t - total) - y
+       total = t
+   ```</p>
+<ol start="2">
+<li><strong>不当的比较</strong>
+   ```python
+   # 错误
+   if velocity == 0.0:</li>
+</ol>
+<p># 正确
+   if abs(velocity) &lt; 1e-10:
+   ```</p>
+<h3 id="175">1.7.5 调试困难</h3>
+<ol>
+<li>
+<p><strong>内核内断点失效</strong>
+   - GPU kernel不支持传统断点
+   - 解决：使用条件打印或写入调试缓冲区</p>
+</li>
+<li>
+<p><strong>非确定性行为</strong>
+   - 并行执行顺序不确定
+   - 浮点运算顺序影响结果
+   - 解决：设置随机种子，使用确定性算法</p>
+</li>
+</ol>
+<h2 id="18">1.8 最佳实践检查清单</h2>
+<h3 id="_3">设计阶段</h3>
+<ul>
+<li>[ ] 选择合适的数值方法（显式/隐式）</li>
+<li>[ ] 评估精度需求vs性能需求</li>
+<li>[ ] 确定并行化策略</li>
+<li>[ ] 设计数据结构布局（AoS vs SoA）</li>
+<li>[ ] 考虑边界条件处理</li>
+<li>[ ] 规划误差控制策略</li>
+</ul>
+<h3 id="_4">实现阶段</h3>
+<ul>
+<li>[ ] 实施CFL条件检查</li>
+<li>[ ] 使用断言验证不变量</li>
+<li>[ ] 添加数值稳定性保护（如限制器）</li>
+<li>[ ] 实现检查点机制</li>
+<li>[ ] 编写单元测试</li>
+<li>[ ] 添加性能计时代码</li>
+</ul>
+<h3 id="_5">优化阶段</h3>
+<ul>
+<li>[ ] 分析内存访问模式</li>
+<li>[ ] 识别并消除数据依赖</li>
+<li>[ ] 使用向量化指令（SIMD）</li>
+<li>[ ] 优化缓存使用</li>
+<li>[ ] 平衡计算与内存带宽</li>
+<li>[ ] 考虑近似算法权衡</li>
+</ul>
+<h3 id="_6">验证阶段</h3>
+<ul>
+<li>[ ] 验证物理守恒律（质量、动量、能量）</li>
+<li>[ ] 测试极端案例</li>
+<li>[ ] 比较解析解（如有）</li>
+<li>[ ] 进行收敛性分析</li>
+<li>[ ] 检查长时间稳定性</li>
+<li>[ ] 验证并行结果一致性</li>
+</ul>
+<h3 id="_7">部署阶段</h3>
+<ul>
+<li>[ ] 文档化所有假设和限制</li>
+<li>[ ] 提供参数调节指南</li>
+<li>[ ] 实现错误恢复机制</li>
+<li>[ ] 添加性能监控</li>
+<li>[ ] 准备调试工具</li>
+<li>[ ] 制定版本兼容策略</li>
+</ul>
+<h3 id="_8">性能检查要点</h3>
+<div class="codehilite"><pre><span></span><code>目标：计算密度 &gt; 10 FLOP/byte（计算密集型）
+      缓存命中率 &gt; 90%
+      并行效率 &gt; 70%
+      向量化率 &gt; 80%（SIMD）
+</code></pre></div>
+
+<p>记住：过早优化是万恶之源，但合理的架构设计从一开始就很重要。</p>
+            </article>
+            
+            <nav class="page-nav"><a href="./index.html" class="nav-link prev">← 高级物理引擎编程教程</a><a href="./chapter2.html" class="nav-link next">第2章：拉格朗日视角（上） →</a></nav>
+        </main>
+    </div>
+</body>
+</html>

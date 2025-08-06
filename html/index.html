@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高级物理引擎编程教程</title>
+    <link rel="stylesheet" href="./assets/style.css">
+    <link rel="stylesheet" href="./assets/highlight.css">
+    <script src="./assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <ul class="nav-list"><li class="active"><a href="./index.html">高级物理引擎编程教程</a></li><li class=""><a href="./chapter1.html">第1章：导论与Taichi编程基础</a></li><li class=""><a href="./chapter2.html">第2章：拉格朗日视角（上）</a></li><li class=""><a href="./chapter3.html">第3章：拉格朗日视角（下）</a></li><li class=""><a href="./chapter4.html">第4章：欧拉视角（上）</a></li><li class=""><a href="./chapter5.html">第5章：欧拉视角（下）与大规模渲染</a></li><li class=""><a href="./chapter6.html">第6章：混合欧拉-拉格朗日视角（上）</a></li><li class=""><a href="./chapter7.html">第7章：混合欧拉-拉格朗日视角（下）</a></li><li class=""><a href="./chapter8.html">第8章：高性能物理引擎</a></li><li class=""><a href="./chapter9.html">第9章：稀疏数据结构与可微编程</a></li><li class=""><a href="./chapter10.html">第10章：总结与未来方向</a></li><li class=""><a href="./CLAUDE.html">Untitled</a></li><li class=""><a href="./old.html">Untitled</a></li></ul>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="_1">高级物理引擎编程教程</h1>
+<h2 id="_2">课程简介</h2>
+<p>欢迎来到高级物理引擎编程教程！本教程面向资深程序员和AI科学家，深入探讨现代物理引擎的核心算法与实现技术。我们将从基础的质点系统开始，逐步深入到前沿的混合方法和可微编程技术。</p>
+<p>本教程不仅涵盖理论知识，更注重数学推导和实际应用。通过大量习题和实际案例，你将掌握构建高性能物理引擎所需的全部核心技术。</p>
+<h2 id="_3">课程特色</h2>
+<ul>
+<li><strong>数学优先</strong>：深入的数学推导，帮助理解算法本质</li>
+<li><strong>工业应用</strong>：涵盖游戏引擎、视觉特效、机器人等领域的实际应用</li>
+<li><strong>性能导向</strong>：详细讨论并行化、优化技巧和现代硬件架构</li>
+<li><strong>前沿技术</strong>：包含可微物理引擎、机器学习集成等最新研究方向</li>
+</ul>
+<h2 id="_4">预备知识</h2>
+<p>本教程假设读者已具备以下基础：</p>
+<ul>
+<li><strong>数学基础</strong></li>
+<li>线性代数（矩阵运算、特征值分解、SVD）</li>
+<li>微积分（偏微分方程、变分法）</li>
+<li>
+<p>数值分析（数值积分、线性系统求解）</p>
+</li>
+<li>
+<p><strong>物理基础</strong></p>
+</li>
+<li>经典力学（牛顿定律、拉格朗日力学）</li>
+<li>连续介质力学基础</li>
+<li>
+<p>基本的流体力学概念</p>
+</li>
+<li>
+<p><strong>编程基础</strong></p>
+</li>
+<li>C++/Python编程经验</li>
+<li>并行编程基础（多线程、GPU编程）</li>
+<li>数据结构与算法</li>
+</ul>
+<h2 id="_5">学习路径图</h2>
+<div class="codehilite"><pre><span></span><code>┌─────────────────────┐
+│  第1章：导论与基础   │ ← 入门必读
+└──────────┬──────────┘
+           │
+    ┌──────┴──────┐
+    ▼             ▼
+┌─────────┐   ┌─────────┐
+│ 第2-3章 │   │ 第4-5章 │
+│拉格朗日 │   │  欧拉   │
+│  视角   │   │  视角   │
+└────┬────┘   └────┬────┘
+     │             │
+     └──────┬──────┘
+            ▼
+    ┌───────────────┐
+    │   第6-7章     │
+    │ 混合欧拉-拉格 │
+    │   朗日视角    │
+    └───────┬───────┘
+            │
+    ┌───────┴────────┐
+    ▼                ▼
+┌─────────┐    ┌──────────┐
+│  第8章  │    │  第9章   │
+│高性能计算│    │稀疏结构与│
+│         │    │ 可微编程 │
+└────┬────┘    └─────┬────┘
+     │                │
+     └────────┬───────┘
+              ▼
+      ┌───────────────┐
+      │    第10章     │
+      │  总结与展望   │
+      └───────────────┘
+</code></pre></div>
+
+<h2 id="_6">章节目录</h2>
+<h3 id="1taichi"><a href="chapter1.html">第1章：导论与Taichi编程基础</a></h3>
+<ul>
+<li>基于物理的动画简介</li>
+<li>Taichi编程语言与自动并行化</li>
+<li>面向数据的编程（DOP）与面向对象编程（OOP）</li>
+<li>元编程技巧与调试方法</li>
+</ul>
+<h3 id="2"><a href="chapter2.html">第2章：拉格朗日视角（上）</a></h3>
+<ul>
+<li>弹簧质点系统：第一个物理模拟器</li>
+<li>布料模拟的数学模型</li>
+<li>显式与隐式时间积分器</li>
+<li>SPH与基于位置的流体</li>
+<li>快速邻居搜索算法</li>
+</ul>
+<h3 id="3"><a href="chapter3.html">第3章：拉格朗日视角（下）</a></h3>
+<ul>
+<li>有限元方法的弱形式推导</li>
+<li>六面体与四面体网格的FEM实现</li>
+<li>边界条件处理技巧</li>
+<li>可逆有限元与隐式求解器</li>
+<li>拓扑优化应用</li>
+</ul>
+<h3 id="4"><a href="chapter4.html">第4章：欧拉视角（上）</a></h3>
+<ul>
+<li>稳定流体与半拉格朗日输送</li>
+<li>Chorin式压力投影方法</li>
+<li>Staggered网格与零空间分析</li>
+<li>Krylov子空间求解器</li>
+<li>多重网格方法</li>
+</ul>
+<h3 id="5"><a href="chapter5.html">第5章：欧拉视角（下）与大规模渲染</a></h3>
+<ul>
+<li>高级输送格式（WENO、BFECC）</li>
+<li>等势面方法与自由表面追踪</li>
+<li>路径追踪与球面追踪</li>
+<li>体素渲染与体积渲染</li>
+<li>DDA算法与光线-粒子求交</li>
+</ul>
+<h3 id="6-"><a href="chapter6.html">第6章：混合欧拉-拉格朗日视角（上）</a></h3>
+<ul>
+<li>粒子-网格传输理论</li>
+<li>PIC、FLIP与APIC方法对比</li>
+<li>流体模拟中的混合方法应用</li>
+<li>数值耗散与动量守恒</li>
+</ul>
+<h3 id="7-"><a href="chapter7.html">第7章：混合欧拉-拉格朗日视角（下）</a></h3>
+<ul>
+<li>物质点法（MPM）理论基础</li>
+<li>本构模型与材料行为</li>
+<li>MLS-MPM算法详解</li>
+<li>数值断裂与连续介质伤害力学</li>
+</ul>
+<h3 id="8"><a href="chapter8.html">第8章：高性能物理引擎</a></h3>
+<ul>
+<li>现代处理器微结构分析</li>
+<li>内存层级与缓存优化</li>
+<li>SIMD与向量化技术</li>
+<li>GPU并行编程模式</li>
+<li>MPM性能优化案例</li>
+</ul>
+<h3 id="9"><a href="chapter9.html">第9章：稀疏数据结构与可微编程</a></h3>
+<ul>
+<li>稀疏数据结构设计原理</li>
+<li>OpenVDB架构分析</li>
+<li>稀疏MPM实现</li>
+<li>可微物理引擎原理</li>
+<li>自动微分与Checkpointing</li>
+</ul>
+<h3 id="10"><a href="chapter10.html">第10章：总结与未来方向</a></h3>
+<ul>
+<li>课程知识体系回顾</li>
+<li>物理引擎发展趋势</li>
+<li>机器学习与物理模拟的结合</li>
+<li>开放研究问题</li>
+</ul>
+<h2 id="_7">如何使用本教程</h2>
+<h3 id="_8">学习建议</h3>
+<ol>
+<li><strong>循序渐进</strong>：建议按章节顺序学习，每章都建立在前面的基础之上</li>
+<li><strong>动手实践</strong>：完成每章的练习题，特别是编程实现题</li>
+<li><strong>深入理解</strong>：重点关注数学推导，理解算法的本质</li>
+<li><strong>性能思维</strong>：时刻考虑算法的计算复杂度和并行化潜力</li>
+</ol>
+<h3 id="_9">练习题说明</h3>
+<p>每章包含6-8道练习题：</p>
+<ul>
+<li><strong>基础题</strong>（50%）：巩固核心概念，验证理解</li>
+<li><strong>挑战题</strong>（50%）：深入探索，开放性思考</li>
+</ul>
+<p>所有题目都提供提示（Hint），答案使用折叠格式，便于自主学习。</p>
+<h3 id="_10">代码示例说明</h3>
+<p>本教程重点在于算法原理和数学推导，代码示例主要以伪代码形式呈现。涉及具体实现时，会同时提及：</p>
+<ul>
+<li>主流物理引擎API（Bullet、PhysX、Havok）</li>
+<li>开源实现参考（如OpenVDB、FLIP Fluids）</li>
+<li>性能优化技巧</li>
+</ul>
+<h2 id="_11">拓展资源</h2>
+<h3 id="_12">推荐阅读</h3>
+<ul>
+<li>Bridson, "Fluid Simulation for Computer Graphics"</li>
+<li>Müller et al., "Position Based Dynamics"</li>
+<li>Jiang et al., "The Material Point Method for Simulation"</li>
+</ul>
+<h3 id="_13">开源项目</h3>
+<ul>
+<li>Taichi: https://github.com/taichi-dev/taichi</li>
+<li>OpenVDB: https://www.openvdb.org/</li>
+<li>Bullet Physics: https://pybullet.org/</li>
+</ul>
+<h3 id="_14">在线课程</h3>
+<ul>
+<li>GAMES201: 高级物理引擎</li>
+<li>SIGGRAPH课程资料</li>
+</ul>
+<hr />
+<p>准备好开始这段激动人心的物理引擎之旅了吗？让我们从<a href="chapter1.html">第1章</a>开始！</p>
+            </article>
+            
+            <nav class="page-nav"><a href="./chapter1.html" class="nav-link next">第1章：导论与Taichi编程基础 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>
