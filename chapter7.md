@@ -8,183 +8,418 @@
 
 ### 7.1.1 从PIC到MPM的演化
 
-粒子元胞法（PIC）最初用于流体模拟，其基本思想是将连续介质离散为粒子，在欧拉网格上求解动量方程。MPM继承了PIC的核心框架，但做出了关键改进：
+粒子元胞法（PIC）最初由Harlow和Welch于1965年提出用于流体模拟，其基本思想是将连续介质离散为拉格朗日粒子，在固定的欧拉网格上求解动量方程。这种混合方法结合了两种视角的优势：粒子追踪材料历史，网格提供高效的空间导数计算。MPM继承了PIC的核心框架，但做出了关键改进：
 
 1. **材料点概念**：MPM中的粒子不仅携带质量和动量，还携带完整的材料状态信息，包括：
-   - 变形梯度 $\mathbf{F}_p$
-   - 应力张量 $\boldsymbol{\sigma}_p$
-   - 材料参数（如杨氏模量、泊松比等）
-   - 塑性应变等历史变量
+   - 变形梯度 $\mathbf{F}_p$ - 描述局部变形状态
+   - 应力张量 $\boldsymbol{\sigma}_p$ - 当前应力状态
+   - 材料参数（如杨氏模量 $E$、泊松比 $\nu$、密度 $\rho_0$ 等）
+   - 塑性应变 $\boldsymbol{\epsilon}^p_p$ 等历史变量
+   - 损伤变量 $d_p$ 或其他内部状态变量
 
 2. **本构模型集成**：MPM可以自然地集成各种复杂的本构模型，这是PIC难以实现的。通过在每个材料点上独立计算应力更新，MPM能够模拟：
-   - 弹塑性材料
-   - 粘弹性材料
-   - 损伤和断裂
-   - 各向异性材料
+   - 弹塑性材料（金属、土壤）
+   - 粘弹性材料（聚合物、生物组织）
+   - 损伤和断裂（脆性破坏、韧性断裂）
+   - 各向异性材料（纤维增强复合材料、晶体）
+   - 多相材料（饱和土、泡沫材料）
 
-3. **守恒性质**：MPM严格保证质量守恒，并在适当的时间积分格式下保证动量守恒。能量守恒虽然不是严格满足的，但可以通过改进的传输算法（如APIC、MLS-MPM）显著改善。
+3. **守恒性质**：MPM在离散层面严格保证质量守恒，并在适当的时间积分格式下保证动量守恒。能量守恒虽然不是严格满足的，但可以通过改进的传输算法显著改善：
+   - 传统MPM：存在显著的数值耗散
+   - FLIP（Fluid Implicit Particles）：减少耗散但可能引入噪声
+   - APIC（Affine PIC）：改善角动量守恒
+   - MLS-MPM：进一步提高守恒性和稳定性
+
+**PIC与MPM的关键区别**
+
+虽然MPM脱胎于PIC，但两者在应用领域和技术细节上存在重要差异：
+
+| 特性 | PIC | MPM |
+|------|-----|-----|
+| 主要应用 | 流体（等离子体、可压缩流） | 固体、流固耦合 |
+| 材料历史 | 仅追踪位置和速度 | 完整的变形历史 |
+| 应力计算 | 通常基于压力 | 完整的应力张量 |
+| 网格使用 | 每步重新初始化 | 可能保留部分信息 |
+| 边界处理 | 相对简单 | 需要特殊处理 |
 
 ### 7.1.2 连续介质力学回顾
 
-在深入MPM的数学框架之前，我们需要回顾连续介质力学的基本概念。
+在深入MPM的数学框架之前，我们需要回顾连续介质力学的基本概念。这些概念构成了MPM理论的基础。
 
 **运动学描述**
 
-考虑一个连续体在参考构型 $\Omega_0$ 和当前构型 $\Omega_t$ 之间的运动。材料点的运动由映射 $\boldsymbol{\phi}: \Omega_0 \times [0,T] \rightarrow \mathbb{R}^d$ 描述：
+考虑一个连续体在参考构型 $\Omega_0$（$t=0$ 时的初始构型）和当前构型 $\Omega_t$（$t$ 时刻的变形构型）之间的运动。材料点的运动由映射 $\boldsymbol{\phi}: \Omega_0 \times [0,T] \rightarrow \mathbb{R}^d$ 描述：
 
 $$\mathbf{x} = \boldsymbol{\phi}(\mathbf{X}, t)$$
 
-其中 $\mathbf{X}$ 是材料坐标，$\mathbf{x}$ 是空间坐标。
+其中 $\mathbf{X} \in \Omega_0$ 是材料坐标（拉格朗日坐标），$\mathbf{x} \in \Omega_t$ 是空间坐标（欧拉坐标）。
 
-变形梯度定义为：
+变形梯度张量 $\mathbf{F}$ 是运动学的核心量，定义为：
 $$\mathbf{F} = \frac{\partial \mathbf{x}}{\partial \mathbf{X}} = \nabla_{\mathbf{X}} \boldsymbol{\phi}$$
 
-速度和加速度分别为：
-$$\mathbf{v} = \frac{\partial \boldsymbol{\phi}}{\partial t}, \quad \mathbf{a} = \frac{\partial^2 \boldsymbol{\phi}}{\partial t^2}$$
+在分量形式下：
+$$F_{ij} = \frac{\partial x_i}{\partial X_j}$$
+
+变形梯度包含了局部变形的完整信息：
+- 体积变化：$J = \det(\mathbf{F})$ （雅可比行列式）
+- 局部旋转和拉伸：通过极分解 $\mathbf{F} = \mathbf{R}\mathbf{U} = \mathbf{V}\mathbf{R}$
+- 主拉伸：$\mathbf{U}$ 或 $\mathbf{V}$ 的特征值
+
+速度场和加速度场分别定义为：
+$$\mathbf{v}(\mathbf{X}, t) = \frac{\partial \boldsymbol{\phi}}{\partial t}\bigg|_{\mathbf{X}}, \quad \mathbf{a}(\mathbf{X}, t) = \frac{\partial^2 \boldsymbol{\phi}}{\partial t^2}\bigg|_{\mathbf{X}}$$
+
+速度梯度张量 $\mathbf{L}$ 在空间描述下定义为：
+$$\mathbf{L} = \nabla_{\mathbf{x}} \mathbf{v} = \dot{\mathbf{F}}\mathbf{F}^{-1}$$
+
+它可以分解为对称和反对称部分：
+$$\mathbf{L} = \mathbf{D} + \mathbf{W}$$
+
+其中 $\mathbf{D} = \frac{1}{2}(\mathbf{L} + \mathbf{L}^T)$ 是变形率张量，$\mathbf{W} = \frac{1}{2}(\mathbf{L} - \mathbf{L}^T)$ 是自旋张量。
 
 **守恒方程**
 
 连续介质的运动由以下守恒方程控制：
 
 1. **质量守恒**（连续性方程）：
+   
+   欧拉描述（空间形式）：
    $$\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{v}) = 0$$
    
-   在拉格朗日描述下简化为：
+   或等价地：
+   $$\frac{D\rho}{Dt} + \rho \nabla \cdot \mathbf{v} = 0$$
+   
+   拉格朗日描述（材料形式）：
    $$\rho J = \rho_0$$
-   其中 $J = \det(\mathbf{F})$ 是雅可比行列式。
+   
+   其中 $J = \det(\mathbf{F})$ 是雅可比行列式，表示体积比。这个关系表明材料点的质量在变形过程中保持不变。
 
-2. **动量守恒**：
+2. **动量守恒**（运动方程）：
+   
+   空间形式（使用柯西应力）：
    $$\rho \frac{D\mathbf{v}}{Dt} = \nabla \cdot \boldsymbol{\sigma} + \rho \mathbf{b}$$
    
-   其中 $\boldsymbol{\sigma}$ 是柯西应力张量，$\mathbf{b}$ 是体力密度。
+   材料形式（使用第一Piola-Kirchhoff应力）：
+   $$\rho_0 \frac{\partial^2 \boldsymbol{\phi}}{\partial t^2} = \nabla_{\mathbf{X}} \cdot \mathbf{P} + \rho_0 \mathbf{b}_0$$
+   
+   其中：
+   - $\boldsymbol{\sigma}$ 是柯西应力张量（真实应力）
+   - $\mathbf{P} = J\boldsymbol{\sigma}\mathbf{F}^{-T}$ 是第一Piola-Kirchhoff应力
+   - $\mathbf{b}$ 是当前构型下的体力密度
+   - $\frac{D}{Dt} = \frac{\partial}{\partial t} + \mathbf{v} \cdot \nabla$ 是材料导数
 
-3. **能量守恒**（对于热力学过程）：
+3. **角动量守恒**：
+   
+   要求柯西应力张量的对称性：
+   $$\boldsymbol{\sigma} = \boldsymbol{\sigma}^T$$
+   
+   这在存在体力偶或极性材料时需要修正。
+
+4. **能量守恒**（第一定律）：
    $$\rho \frac{De}{Dt} = \boldsymbol{\sigma} : \mathbf{d} - \nabla \cdot \mathbf{q} + \rho r$$
    
-   其中 $e$ 是比内能，$\mathbf{d}$ 是变形率张量，$\mathbf{q}$ 是热流，$r$ 是热源。
+   其中：
+   - $e$ 是比内能
+   - $\mathbf{d} = \text{sym}(\mathbf{L})$ 是变形率张量
+   - $\boldsymbol{\sigma} : \mathbf{d}$ 是应力功率
+   - $\mathbf{q}$ 是热流向量
+   - $r$ 是单位质量的热源
+
+**应力度量与客观性**
+
+不同的应力度量在MPM中都有应用：
+
+1. **柯西应力** $\boldsymbol{\sigma}$：当前构型上的真实应力
+2. **第一Piola-Kirchhoff应力** $\mathbf{P} = J\boldsymbol{\sigma}\mathbf{F}^{-T}$：功共轭于 $\mathbf{F}$
+3. **第二Piola-Kirchhoff应力** $\mathbf{S} = \mathbf{F}^{-1}\mathbf{P} = J\mathbf{F}^{-1}\boldsymbol{\sigma}\mathbf{F}^{-T}$：材料描述
+4. **Kirchhoff应力** $\boldsymbol{\tau} = J\boldsymbol{\sigma}$：在近似不可压缩材料中有用
+
+客观性要求：本构关系必须满足框架无关性（frame indifference），即在刚体运动下保持不变。
 
 ### 7.1.3 MPM的数学框架
 
-MPM的数学框架建立在弱形式的基础上。我们从动量方程的弱形式开始：
+MPM的数学框架建立在弱形式（weak form）的基础上，这是有限元方法的核心思想。弱形式避免了对解的二阶导数要求，使得数值方法更加稳定和灵活。
 
-$$\int_{\Omega} \rho \mathbf{a} \cdot \mathbf{w} \, d\Omega = -\int_{\Omega} \boldsymbol{\sigma} : \nabla \mathbf{w} \, d\Omega + \int_{\Omega} \rho \mathbf{b} \cdot \mathbf{w} \, d\Omega + \int_{\partial \Omega_t} \mathbf{t} \cdot \mathbf{w} \, d\Gamma$$
+**从强形式到弱形式**
 
-其中 $\mathbf{w}$ 是试函数，$\mathbf{t}$ 是边界牵引力。
+动量守恒的强形式为：
+$$\rho \mathbf{a} = \nabla \cdot \boldsymbol{\sigma} + \rho \mathbf{b} \quad \text{in } \Omega$$
 
-**MPM离散化**
+边界条件：
+- Dirichlet边界条件：$\mathbf{u} = \bar{\mathbf{u}}$ on $\Gamma_u$
+- Neumann边界条件：$\boldsymbol{\sigma} \cdot \mathbf{n} = \mathbf{t}$ on $\Gamma_t$
 
-MPM使用两套离散化：
-1. **材料点**：将连续体离散为 $N_p$ 个材料点，每个点 $p$ 携带：
-   - 质量 $m_p$
-   - 体积 $V_p$
-   - 位置 $\mathbf{x}_p$
-   - 速度 $\mathbf{v}_p$
-   - 变形梯度 $\mathbf{F}_p$
-   - 应力 $\boldsymbol{\sigma}_p$
+通过乘以试函数 $\mathbf{w}$（满足 $\mathbf{w} = \mathbf{0}$ on $\Gamma_u$）并在域上积分，应用分部积分和散度定理，得到弱形式：
 
-2. **背景网格**：使用规则的欧拉网格进行动量方程求解，网格节点 $i$ 的形函数为 $N_i(\mathbf{x})$。
+$$\int_{\Omega} \rho \mathbf{a} \cdot \mathbf{w} \, d\Omega = -\int_{\Omega} \boldsymbol{\sigma} : \nabla \mathbf{w} \, d\Omega + \int_{\Omega} \rho \mathbf{b} \cdot \mathbf{w} \, d\Omega + \int_{\Gamma_t} \mathbf{t} \cdot \mathbf{w} \, d\Gamma$$
+
+这个弱形式是MPM的出发点，其优势在于：
+- 降低对解的光滑性要求
+- 自然处理Neumann边界条件
+- 保证离散系统的对称性（对于自伴随问题）
+
+**MPM离散化策略**
+
+MPM采用独特的双重离散化策略：
+
+1. **材料点（拉格朗日离散）**：将连续体离散为 $N_p$ 个材料点，每个材料点 $p$ 携带：
+   - 质量 $m_p = \rho_0 V_p^0$（保持不变）
+   - 初始体积 $V_p^0$，当前体积 $V_p = J_p V_p^0$
+   - 位置 $\mathbf{x}_p(t)$
+   - 速度 $\mathbf{v}_p(t)$
+   - 变形梯度 $\mathbf{F}_p(t)$
+   - 柯西应力 $\boldsymbol{\sigma}_p(t)$
+   - 内部状态变量（如塑性应变、损伤等）
+
+2. **背景网格（欧拉离散）**：使用固定的背景网格进行空间导数计算和动量方程求解。网格节点 $i$ 具有：
+   - 位置 $\mathbf{x}_i$（固定）
+   - 形函数 $N_i(\mathbf{x})$
+   - 临时存储的质量、动量、内力等
+
+**离散化的数学表达**
+
+将连续场用材料点近似：
+$$\rho(\mathbf{x}, t) \approx \sum_p m_p \delta(\mathbf{x} - \mathbf{x}_p(t))$$
+$$\mathbf{v}(\mathbf{x}, t) \approx \sum_p \mathbf{v}_p(t) \frac{m_p}{\rho(\mathbf{x}, t)} \delta(\mathbf{x} - \mathbf{x}_p(t))$$
 
 **粒子到网格的映射（P2G）**
 
-网格节点的质量和动量通过粒子贡献计算：
+网格节点的质量通过粒子质量的加权和计算：
 $$m_i = \sum_p m_p N_i(\mathbf{x}_p)$$
-$$m_i \mathbf{v}_i = \sum_p m_p \mathbf{v}_p N_i(\mathbf{x}_p)$$
 
-网格节点的内力为：
+网格节点的动量通过粒子动量的加权和计算：
+$$(m\mathbf{v})_i = \sum_p m_p \mathbf{v}_p N_i(\mathbf{x}_p)$$
+
+网格节点的速度：
+$$\mathbf{v}_i = \frac{(m\mathbf{v})_i}{m_i}$$
+
+网格节点的内力由应力散度的离散形式给出：
 $$\mathbf{f}_i^{int} = -\sum_p V_p \boldsymbol{\sigma}_p \nabla N_i(\mathbf{x}_p)$$
+
+这个公式的推导来自于弱形式中的应力项：
+$$-\int_{\Omega} \boldsymbol{\sigma} : \nabla \mathbf{w} \, d\Omega \approx -\sum_p V_p \boldsymbol{\sigma}_p : \nabla \mathbf{w}(\mathbf{x}_p)$$
+
+选择 $\mathbf{w} = N_i \mathbf{e}_j$（其中 $\mathbf{e}_j$ 是单位向量），得到节点力的第 $j$ 分量。
 
 **网格更新**
 
-在网格上求解动量方程：
+在网格上求解离散化的动量方程：
 $$m_i \mathbf{a}_i = \mathbf{f}_i^{int} + \mathbf{f}_i^{ext}$$
 
-使用显式或隐式时间积分更新网格速度：
-$$\mathbf{v}_i^{n+1} = \mathbf{v}_i^n + \Delta t \mathbf{a}_i$$
+其中外力可能包括：
+- 体力：$\mathbf{f}_i^{body} = \sum_p m_p \mathbf{b} N_i(\mathbf{x}_p)$
+- 边界牵引力：通过边界积分计算
+
+时间积分方案的选择：
+
+1. **显式积分**（常用于动态问题）：
+   $$\mathbf{v}_i^{n+1} = \mathbf{v}_i^n + \Delta t \mathbf{a}_i^n$$
+   
+   CFL稳定性条件：$\Delta t \leq \alpha \frac{h}{c}$，其中 $c = \sqrt{K/\rho}$ 是声速
+
+2. **隐式积分**（用于准静态或刚性问题）：
+   需要求解非线性系统，通常采用Newton-Raphson迭代
 
 **网格到粒子的映射（G2P）**
 
-粒子速度和位置通过插值更新：
+粒子速度通过网格速度插值更新：
 $$\mathbf{v}_p^{n+1} = \sum_i \mathbf{v}_i^{n+1} N_i(\mathbf{x}_p^n)$$
+
+粒子位置更新：
 $$\mathbf{x}_p^{n+1} = \mathbf{x}_p^n + \Delta t \mathbf{v}_p^{n+1}$$
 
-变形梯度更新：
+变形梯度更新（关键步骤）：
 $$\mathbf{F}_p^{n+1} = \left(\mathbf{I} + \Delta t \sum_i \mathbf{v}_i^{n+1} \otimes \nabla N_i(\mathbf{x}_p^n)\right) \mathbf{F}_p^n$$
+
+这个更新公式来自于速度梯度的定义：
+$$\mathbf{L} = \nabla \mathbf{v} = \dot{\mathbf{F}}\mathbf{F}^{-1}$$
+
+离散化后：
+$$\frac{\mathbf{F}^{n+1} - \mathbf{F}^n}{\Delta t} \approx \mathbf{L}^{n+1} \mathbf{F}^n$$
 
 ### 7.1.4 离散化与权重函数
 
-权重函数的选择对MPM的精度和稳定性至关重要。常用的权重函数包括：
+权重函数（形函数）的选择对MPM的精度、稳定性和计算效率至关重要。不同的权重函数在精度和计算成本之间提供不同的权衡。
 
-**1. 线性插值函数**
+**1. 线性插值函数（Tent Function）**
 
-对于规则网格，线性插值函数（tent function）定义为：
+对于规则的笛卡尔网格，多维线性插值函数通过张量积构造：
 $$N_i(\mathbf{x}) = \prod_{d=1}^{dim} N^1\left(\frac{x_d - x_{i,d}}{h}\right)$$
 
-其中一维线性基函数为：
+其中一维线性基函数（帽函数）为：
 $$N^1(\xi) = \begin{cases}
 1 - |\xi| & \text{if } |\xi| < 1 \\
 0 & \text{otherwise}
 \end{cases}$$
 
-**2. 二次B样条**
-
-二次B样条提供更高的连续性：
-$$N^2(\xi) = \begin{cases}
-\frac{3}{4} - \xi^2 & \text{if } |\xi| < \frac{1}{2} \\
-\frac{1}{2}(|\xi| - \frac{3}{2})^2 & \text{if } \frac{1}{2} \leq |\xi| < \frac{3}{2} \\
+梯度计算：
+$$\frac{\partial N^1}{\partial \xi} = \begin{cases}
+-\text{sign}(\xi) & \text{if } |\xi| < 1 \\
 0 & \text{otherwise}
 \end{cases}$$
 
+优点：计算简单，有限支撑（2×2×2网格单元）
+缺点：$C^0$ 连续，梯度不连续可能导致网格交叉误差（grid crossing error）
+
+**2. 二次B样条**
+
+二次B样条提供 $C^1$ 连续性：
+$$N^2(\xi) = \begin{cases}
+\frac{3}{4} - \xi^2 & \text{if } |\xi| < \frac{1}{2} \\
+\frac{1}{2}(\frac{3}{2} - |\xi|)^2 & \text{if } \frac{1}{2} \leq |\xi| < \frac{3}{2} \\
+0 & \text{otherwise}
+\end{cases}$$
+
+梯度：
+$$\frac{\partial N^2}{\partial \xi} = \begin{cases}
+-2\xi & \text{if } |\xi| < \frac{1}{2} \\
+\text{sign}(\xi)(|\xi| - \frac{3}{2}) & \text{if } \frac{1}{2} \leq |\xi| < \frac{3}{2} \\
+0 & \text{otherwise}
+\end{cases}$$
+
+支撑域：3×3×3网格单元
+优点：梯度连续，减少网格交叉误差
+缺点：计算成本略高，支撑域更大
+
 **3. 三次B样条**
 
-三次B样条进一步提高光滑性：
+三次B样条提供 $C^2$ 连续性：
 $$N^3(\xi) = \begin{cases}
 \frac{1}{2}|\xi|^3 - \xi^2 + \frac{2}{3} & \text{if } |\xi| < 1 \\
 -\frac{1}{6}|\xi|^3 + \xi^2 - 2|\xi| + \frac{4}{3} & \text{if } 1 \leq |\xi| < 2 \\
 0 & \text{otherwise}
 \end{cases}$$
 
-**权重函数的性质**
+支撑域：4×4×4网格单元
+优点：高阶连续性，数值性质优良
+缺点：计算成本最高，支撑域最大
 
-理想的权重函数应满足：
-1. **分片常数性质**：$\sum_i N_i(\mathbf{x}) = 1$
-2. **有限支撑**：计算效率
-3. **连续性**：至少 $C^0$ 连续，理想情况下 $C^1$ 或更高
-4. **对称性**：保证动量守恒
+**4. GIMP（Generalized Interpolation Material Point）**
+
+GIMP方法考虑粒子的有限尺寸，使用粒子特征函数 $\chi_p$ 与网格形函数的卷积：
+$$S_{ip}(\mathbf{x}_p) = \int_{\Omega_p} \chi_p(\mathbf{x}) N_i(\mathbf{x}) d\mathbf{x}$$
+
+对于矩形粒子域，可以解析计算。GIMP提高了大变形下的稳定性。
+
+**权重函数的性质要求**
+
+理想的权重函数应满足以下性质：
+
+1. **分片常数性质（Partition of Unity）**：
+   $$\sum_i N_i(\mathbf{x}) = 1 \quad \forall \mathbf{x}$$
+   保证常应力/应变状态的精确表示
+
+2. **有限支撑（Compact Support）**：
+   权重函数只在有限区域内非零，保证计算效率
+
+3. **连续性要求**：
+   - 至少 $C^0$ 连续（位移连续）
+   - $C^1$ 连续更优（应变连续）
+   - 更高阶连续性改善数值性质
+
+4. **对称性**：
+   $$N(\xi) = N(-\xi)$$
+   保证动量守恒
+
+5. **非负性**：
+   $$N_i(\mathbf{x}) \geq 0$$
+   避免非物理的负质量
+
+6. **插值性质**（对于某些方法）：
+   $$N_i(\mathbf{x}_j) = \delta_{ij}$$
+   在节点处精确插值
+
+**权重函数的选择策略**
+
+- **动态问题**：线性插值通常足够，计算效率高
+- **大变形问题**：二次或三次B样条，减少数值误差
+- **断裂问题**：GIMP或自适应方法，处理粒子分离
+- **准静态问题**：高阶B样条，提高精度
 
 ## 7.2 本构模型与材料行为
 
-本构模型描述了应力与应变之间的关系，是材料力学行为的数学表征。在MPM框架中，本构模型在每个材料点上独立计算，这使得MPM能够自然地处理材料非均匀性和历史相关性。
+本构模型（constitutive model）描述了应力与应变之间的关系，是材料力学行为的数学表征。在MPM框架中，本构模型在每个材料点上独立计算，这使得MPM能够自然地处理材料非均匀性、历史相关性和多相材料的耦合。本节将详细介绍各种常用本构模型的数学原理和实现细节。
 
 ### 7.2.1 弹性本构模型
 
-弹性材料的应力-应变关系是可逆的，不依赖于加载历史。我们从最基本的超弹性模型开始。
+弹性材料的应力-应变关系是可逆的，不依赖于加载历史。卸载后材料能完全恢复原形，不产生永久变形。我们从最基本的超弹性模型开始。
 
-**超弹性模型**
+**超弹性模型的基本原理**
 
-超弹性材料的应力由应变能密度函数 $\Psi(\mathbf{F})$ 导出：
+超弹性（hyperelastic）材料的应力由存储的弹性能量决定。定义应变能密度函数（Helmholtz自由能）$\Psi(\mathbf{F})$，应力通过能量对变形的导数得到：
+
 $$\mathbf{P} = \frac{\partial \Psi}{\partial \mathbf{F}}$$
 
-其中 $\mathbf{P}$ 是第一Piola-Kirchhoff应力。柯西应力通过以下关系计算：
-$$\boldsymbol{\sigma} = \frac{1}{J} \mathbf{P} \mathbf{F}^T$$
+其中 $\mathbf{P}$ 是第一Piola-Kirchhoff应力，功共轭于变形梯度。
+
+其他应力度量的计算：
+- 柯西应力：$\boldsymbol{\sigma} = \frac{1}{J} \mathbf{P} \mathbf{F}^T = \frac{1}{J} \frac{\partial \Psi}{\partial \mathbf{F}} \mathbf{F}^T$
+- 第二Piola-Kirchhoff应力：$\mathbf{S} = \mathbf{F}^{-1}\mathbf{P} = 2\frac{\partial \Psi}{\partial \mathbf{C}}$
+- Kirchhoff应力：$\boldsymbol{\tau} = J\boldsymbol{\sigma} = \mathbf{P}\mathbf{F}^T$
+
+为保证客观性，应变能密度函数必须仅依赖于变形不变量。对于各向同性材料，$\Psi$ 只能是以下不变量的函数：
+- $I_1 = \text{tr}(\mathbf{C}) = \text{tr}(\mathbf{F}^T\mathbf{F})$
+- $I_2 = \frac{1}{2}[(\text{tr}(\mathbf{C}))^2 - \text{tr}(\mathbf{C}^2)]$
+- $I_3 = \det(\mathbf{C}) = J^2$
+
+其中 $\mathbf{C} = \mathbf{F}^T\mathbf{F}$ 是右柯西-格林变形张量。
 
 **Neo-Hookean模型**
 
-最简单的超弹性模型是Neo-Hookean模型：
+Neo-Hookean模型是最简单且广泛使用的超弹性模型，适用于橡胶类材料的大变形：
+
 $$\Psi(\mathbf{F}) = \frac{\mu}{2}(\mathrm{tr}(\mathbf{F}^T\mathbf{F}) - d) - \mu \ln J + \frac{\lambda}{2}(\ln J)^2$$
 
-其中 $\mu$ 和 $\lambda$ 是拉梅常数，$d$ 是空间维度。
+其中：
+- $\mu = \frac{E}{2(1+\nu)}$ 是剪切模量
+- $\lambda = \frac{E\nu}{(1+\nu)(1-2\nu)}$ 是第一拉梅常数
+- $E$ 是杨氏模量，$\nu$ 是泊松比
+- $d$ 是空间维度（2D或3D）
+- $J = \det(\mathbf{F})$ 是体积比
 
-相应的柯西应力为：
+第一Piola-Kirchhoff应力：
+$$\mathbf{P} = \mu(\mathbf{F} - \mathbf{F}^{-T}) + \lambda \ln J \mathbf{F}^{-T}$$
+
+柯西应力：
 $$\boldsymbol{\sigma} = \frac{\mu}{J}(\mathbf{b} - \mathbf{I}) + \frac{\lambda}{J}\ln J \mathbf{I}$$
 
 其中 $\mathbf{b} = \mathbf{F}\mathbf{F}^T$ 是左柯西-格林变形张量。
 
-**固定协旋模型**
+**数值实现注意事项**：
+1. 当 $J \rightarrow 0$ 时，$\ln J \rightarrow -\infty$，需要数值稳定化
+2. 对于近不可压缩材料（$\nu \rightarrow 0.5$），$\lambda \rightarrow \infty$，需要特殊处理
+3. 可以引入体积模量 $K = \lambda + \frac{2\mu}{3}$ 重新参数化
 
-对于大旋转但小应变的情况，固定协旋（Fixed Corotated）模型更为合适：
+**固定协旋模型（Fixed Corotated Model）**
+
+对于大旋转但小应变的情况（如弯曲的梁、薄壳），固定协旋模型更为合适：
+
 $$\Psi(\mathbf{F}) = \mu \mathrm{tr}[(\mathbf{F} - \mathbf{R})^T(\mathbf{F} - \mathbf{R})] + \frac{\lambda}{2}(J-1)^2$$
 
-其中 $\mathbf{R}$ 是 $\mathbf{F}$ 的旋转部分，通过极分解 $\mathbf{F} = \mathbf{R}\mathbf{S}$ 获得。
+其中 $\mathbf{R}$ 是 $\mathbf{F}$ 的旋转部分，通过极分解获得：
+$$\mathbf{F} = \mathbf{R}\mathbf{S} = \mathbf{V}\mathbf{R}$$
+
+极分解的计算步骤：
+1. 计算 $\mathbf{C} = \mathbf{F}^T\mathbf{F}$
+2. 特征分解：$\mathbf{C} = \mathbf{Q}\boldsymbol{\Lambda}^2\mathbf{Q}^T$
+3. $\mathbf{S} = \mathbf{Q}\boldsymbol{\Lambda}\mathbf{Q}^T$
+4. $\mathbf{R} = \mathbf{F}\mathbf{S}^{-1}$
+
+第一Piola-Kirchhoff应力：
+$$\mathbf{P} = 2\mu(\mathbf{F} - \mathbf{R}) + \lambda(J-1)J\mathbf{F}^{-T}$$
+
+该模型的优点：
+- 在刚体旋转下不产生应力
+- 小应变时退化为线性弹性
+- 适合模拟固体材料
+
+**St. Venant-Kirchhoff模型**
+
+另一种常用的大变形弹性模型：
+$$\Psi(\mathbf{F}) = \frac{\lambda}{2}[\text{tr}(\mathbf{E})]^2 + \mu \text{tr}(\mathbf{E}^2)$$
+
+其中 $\mathbf{E} = \frac{1}{2}(\mathbf{C} - \mathbf{I})$ 是Green-Lagrange应变张量。
+
+该模型在大压缩时可能不稳定，但在小应变情况下表现良好。
 
 **各向异性弹性**
 
