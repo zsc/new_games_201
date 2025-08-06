@@ -699,14 +699,14 @@ $$\text{dilate}_{3D}(f, B_{xyz}) = \text{dilate}_{x}(\text{dilate}_{y}(\text{dil
 <span class="cp">#### MPM中的稀疏性特征</span>
 
 <span class="n">MPM模拟中的稀疏性来源于</span><span class="err">：</span>
+
 <span class="mf">1.</span><span class="w"> </span><span class="o">**</span><span class="n">材料分布</span><span class="o">**</span><span class="err">：</span><span class="n">物体只占据部分空间</span>
 <span class="mf">2.</span><span class="w"> </span><span class="o">**</span><span class="n">影响域局部性</span><span class="o">**</span><span class="err">：</span><span class="n">每个粒子只影响周围3</span><span class="err">×</span><span class="mi">3</span><span class="err">×</span><span class="mi">3</span><span class="n">的网格节点</span>
 <span class="mf">3.</span><span class="w"> </span><span class="o">**</span><span class="n">时间相关性</span><span class="o">**</span><span class="err">：</span><span class="n">活跃区域在时间步之间变化缓慢</span>
 
 <span class="o">**</span><span class="n">活跃节点定义</span><span class="err">：</span><span class="o">**</span>
-<span class="n">节点</span><span class="w"> </span><span class="n">$</span><span class="err">\</span><span class="n">mathbf</span><span class="p">{</span><span class="n">x</span><span class="p">}</span><span class="n">_i$</span><span class="w"> </span><span class="n">在时间步</span><span class="w"> </span><span class="n">$t$</span><span class="w"> </span><span class="n">是活跃的</span><span class="err">，</span><span class="n">当且仅当</span><span class="err">：</span>
-<span class="n">$$</span><span class="err">\</span><span class="n">exists</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="err">\</span><span class="n">in</span><span class="w"> </span><span class="err">\</span><span class="n">mathcal</span><span class="p">{</span><span class="n">P</span><span class="p">}</span><span class="o">:</span><span class="w"> </span><span class="err">\</span><span class="o">|</span><span class="err">\</span><span class="n">mathbf</span><span class="p">{</span><span class="n">x</span><span class="p">}</span><span class="n">_p</span><span class="o">^</span><span class="n">t</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="err">\</span><span class="n">mathbf</span><span class="p">{</span><span class="n">x</span><span class="p">}</span><span class="n">_i</span><span class="err">\</span><span class="o">|</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">2</span><span class="n">h$$</span>
-
+<span class="n">节点</span><span class="w"> </span><span class="n">$</span><span class="err">\</span><span class="n">mathbf</span><span class="p">{</span><span class="n">x</span><span class="p">}</span><span class="err">\</span><span class="n">_i$</span><span class="w"> </span><span class="n">在时间步</span><span class="w"> </span><span class="n">$t$</span><span class="w"> </span><span class="n">是活跃的</span><span class="err">，</span><span class="n">当且仅当</span><span class="err">：</span>
+<span class="n">$$</span><span class="err">\</span><span class="n">exists</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="err">\</span><span class="n">in</span><span class="w"> </span><span class="err">\</span><span class="n">mathcal</span><span class="p">{</span><span class="n">P</span><span class="p">}</span><span class="o">:</span><span class="w"> </span><span class="err">\</span><span class="o">|</span><span class="err">\</span><span class="n">mathbf</span><span class="p">{</span><span class="n">x</span><span class="p">}</span><span class="err">\</span><span class="n">_p</span><span class="o">^</span><span class="n">t</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="err">\</span><span class="n">mathbf</span><span class="p">{</span><span class="n">x</span><span class="p">}</span><span class="err">\</span><span class="n">_i</span><span class="err">\</span><span class="o">|</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">2</span><span class="n">h$$</span>
 <span class="n">其中</span><span class="w"> </span><span class="n">$</span><span class="err">\</span><span class="n">mathcal</span><span class="p">{</span><span class="n">P</span><span class="p">}</span><span class="n">$</span><span class="w"> </span><span class="n">是粒子集合</span><span class="err">，</span><span class="n">$h$</span><span class="w"> </span><span class="n">是网格间距</span><span class="err">。</span>
 
 <span class="cp">#### 稀疏网格数据结构</span>
@@ -1357,8 +1357,8 @@ v_{n-2} = v_{n-1} · ∂f_{n-1}/∂x_{n-2}
 <h4 id="1_4">1. 材料参数识别</h4>
 <p><strong>问题定义：</strong>
 给定观测数据 $\mathbf{y}_{\text{obs}}$，找到材料参数 $\boldsymbol{\theta}$ 使得：
-$$\boldsymbol{\theta}^<em> = \arg\min_{\boldsymbol{\theta}} |\mathbf{y}_{\text{sim}}(\boldsymbol{\theta}) - \mathbf{y}_{\text{obs}}|^2$$
-</em><em>优化算法：</em>*</p>
+$$\boldsymbol{\theta}^* = \arg\min_{\boldsymbol{\theta}} |\mathbf{y}_{\text{sim}}(\boldsymbol{\theta}) - \mathbf{y}_{\text{obs}}|^2$$
+<strong>优化算法：</strong></p>
 <div class="codehilite"><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">MaterialOptimizer</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="n">DiffMPMSimulator</span><span class="w"> </span><span class="n">simulator</span><span class="p">;</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">ObservationData</span><span class="o">&gt;</span><span class="w"> </span><span class="n">observations</span><span class="p">;</span>
@@ -1423,6 +1423,7 @@ $$\mathbf{x}_{t+1} = f(\mathbf{x}_t, \mathbf{u}_t)$$
 <span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">T</span><span class="mi">-1</span><span class="p">;</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="o">--</span><span class="n">t</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">            </span><span class="c1">// 状态伴随变量</span>
 <span class="w">            </span><span class="n">adjoints</span><span class="p">[</span><span class="n">t</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sim</span><span class="p">.</span><span class="n">dynamicsTranspose</span><span class="p">(</span><span class="n">trajectory</span><span class="p">[</span><span class="n">t</span><span class="p">],</span><span class="w"> </span><span class="n">controls</span><span class="p">[</span><span class="n">t</span><span class="p">])</span><span class="w"> </span>
+
 <span class="w">                         </span><span class="o">*</span><span class="w"> </span><span class="n">adjoints</span><span class="p">[</span><span class="n">t</span><span class="o">+</span><span class="mi">1</span><span class="p">]</span>
 <span class="w">                         </span><span class="o">+</span><span class="w"> </span><span class="n">computeStateGradient</span><span class="p">(</span><span class="n">trajectory</span><span class="p">[</span><span class="n">t</span><span class="p">]);</span>
 
@@ -2094,119 +2095,127 @@ $$f(x) = \begin{cases}
 <h2 id="gotchas">常见陷阱与错误 (Gotchas)</h2>
 <h3 id="_29">稀疏数据结构陷阱</h3>
 <ol>
-<li><strong>拓扑振荡</strong>
-   ```cpp
-   // 错误：每帧完全重建稀疏结构
-   void update() {
-       sparseGrid.clear();  // 性能灾难！
-       rebuildFromParticles();
-   }</li>
+<li><strong>拓扑振荡</strong></li>
 </ol>
-<p>// 正确：增量更新
-   void update() {
-       sparseGrid.markInactive();
-       updateActiveRegions();
-       sparseGrid.pruneInactive();
-   }
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 错误：每帧完全重建稀疏结构</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">update</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">sparseGrid</span><span class="p">.</span><span class="n">clear</span><span class="p">();</span><span class="w">  </span><span class="c1">// 性能灾难！</span>
+<span class="w">    </span><span class="n">rebuildFromParticles</span><span class="p">();</span>
+<span class="p">}</span>
+
+<span class="c1">// 正确：增量更新</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">update</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">sparseGrid</span><span class="p">.</span><span class="n">markInactive</span><span class="p">();</span>
+<span class="w">    </span><span class="n">updateActiveRegions</span><span class="p">();</span>
+<span class="w">    </span><span class="n">sparseGrid</span><span class="p">.</span><span class="n">pruneInactive</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div>
+
 <ol start="2">
-<li><strong>原子操作竞争</strong>
-   ```cpp
-   // 错误：高竞争的原子操作
-   atomicAdd(&amp;grid[idx], value);</li>
+<li><strong>原子操作竞争</strong></li>
 </ol>
-<p>// 正确：使用局部缓冲减少竞争
-   localBuffer[threadIdx] += value;
-   __syncthreads();
-   if (threadIdx == 0) {
-       atomicAdd(&amp;grid[idx], localSum);
-   }
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 错误：高竞争的原子操作</span>
+<span class="n">atomicAdd</span><span class="p">(</span><span class="o">&amp;</span><span class="n">grid</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span><span class="w"> </span><span class="n">value</span><span class="p">);</span>
+
+<span class="c1">// 正确：使用局部缓冲减少竞争</span>
+<span class="n">localBuffer</span><span class="p">[</span><span class="n">threadIdx</span><span class="p">]</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">value</span><span class="p">;</span>
+<span class="n">__syncthreads</span><span class="p">();</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">threadIdx</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">atomicAdd</span><span class="p">(</span><span class="o">&amp;</span><span class="n">grid</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span><span class="w"> </span><span class="n">localSum</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
 <ol start="3">
-<li><strong>内存对齐问题</strong>
-   ```cpp
-   // 错误：未对齐的数据结构
-   struct Block {
-       float data[511];  // 2044字节，不是缓存行的倍数
-   };</li>
+<li><strong>内存对齐问题</strong></li>
 </ol>
-<p>// 正确：填充到缓存行边界
-   struct Block {
-       float data[512];  // 2048字节 = 32个64字节缓存行
-   };
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 错误：未对齐的数据结构</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">Block</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">data</span><span class="p">[</span><span class="mi">511</span><span class="p">];</span><span class="w">  </span><span class="c1">// 2044字节，不是缓存行的倍数</span>
+<span class="p">};</span>
+
+<span class="c1">// 正确：填充到缓存行边界</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">Block</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">data</span><span class="p">[</span><span class="mi">512</span><span class="p">];</span><span class="w">  </span><span class="c1">// 2048字节 = 32个64字节缓存行</span>
+<span class="p">};</span>
+</code></pre></div>
+
 <h3 id="_30">可微编程陷阱</h3>
 <ol start="4">
-<li><strong>梯度消失/爆炸</strong>
-   ```cpp
-   // 错误：长时间模拟导致梯度爆炸
-   for (int t = 0; t &lt; 10000; ++t) {
-       state = update(state);  // 梯度指数增长
-   }</li>
+<li><strong>梯度消失/爆炸</strong></li>
 </ol>
-<p>// 正确：使用梯度裁剪
-   gradient = clamp(gradient, -maxGrad, maxGrad);
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 错误：长时间模拟导致梯度爆炸</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">10000</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">t</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">state</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">update</span><span class="p">(</span><span class="n">state</span><span class="p">);</span><span class="w">  </span><span class="c1">// 梯度指数增长</span>
+<span class="p">}</span>
+
+<span class="c1">// 正确：使用梯度裁剪</span>
+<span class="n">gradient</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">clamp</span><span class="p">(</span><span class="n">gradient</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="n">maxGrad</span><span class="p">,</span><span class="w"> </span><span class="n">maxGrad</span><span class="p">);</span>
+</code></pre></div>
+
 <ol start="5">
-<li><strong>数值精度损失</strong>
-   ```cpp
-   // 错误：在反向传播中累积舍入误差
-   float sum = 0.0f;
-   for (int i = 0; i &lt; 1000000; ++i) {
-       sum += tiny_gradient[i];
-   }</li>
+<li><strong>数值精度损失</strong></li>
 </ol>
-<p>// 正确：使用Kahan求和
-   float sum = 0.0f, c = 0.0f;
-   for (int i = 0; i &lt; n; ++i) {
-       float y = gradient[i] - c;
-       float t = sum + y;
-       c = (t - sum) - y;
-       sum = t;
-   }
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 错误：在反向传播中累积舍入误差</span>
+<span class="kt">float</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0f</span><span class="p">;</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">1000000</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">sum</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">tiny_gradient</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="c1">// 正确：使用Kahan求和</span>
+<span class="kt">float</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0f</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0f</span><span class="p">;</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gradient</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">c</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span><span class="p">;</span>
+<span class="w">    </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">t</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">sum</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">y</span><span class="p">;</span>
+<span class="w">    </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
 <ol start="6">
-<li><strong>内存泄漏in计算图</strong>
-   ```cpp
-   // 错误：保留所有中间结果
-   class ComputeGraph {
-       std::vector<Node*> allNodes;  // 永不释放
-   };</li>
+<li><strong>内存泄漏in计算图</strong></li>
 </ol>
-<p>// 正确：及时释放不需要的节点
-   class ComputeGraph {
-       void releaseIntermediates() {
-           // 释放不影响梯度计算的节点
-       }
-   };
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 错误：保留所有中间结果</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ComputeGraph</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">allNodes</span><span class="p">;</span><span class="w">  </span><span class="c1">// 永不释放</span>
+<span class="p">};</span>
+
+<span class="c1">// 正确：及时释放不需要的节点</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ComputeGraph</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="nf">releaseIntermediates</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// 释放不影响梯度计算的节点</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">};</span>
+</code></pre></div>
+
 <h3 id="_31">性能陷阱</h3>
 <ol start="7">
-<li><strong>过度checkpointing</strong>
-   ```cpp
-   // 错误：checkpoint太密集
-   for (int t = 0; t &lt; 1000; ++t) {
-       checkpoint[t] = state;  // 内存爆炸
-   }</li>
+<li><strong>过度checkpointing</strong></li>
 </ol>
-<p>// 正确：优化checkpoint间隔
-   int interval = computeOptimalInterval(memoryBudget, totalSteps);
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 错误：checkpoint太密集</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">1000</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">t</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">checkpoint</span><span class="p">[</span><span class="n">t</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">state</span><span class="p">;</span><span class="w">  </span><span class="c1">// 内存爆炸</span>
+<span class="p">}</span>
+
+<span class="c1">// 正确：优化checkpoint间隔</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">interval</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">computeOptimalInterval</span><span class="p">(</span><span class="n">memoryBudget</span><span class="p">,</span><span class="w"> </span><span class="n">totalSteps</span><span class="p">);</span>
+</code></pre></div>
+
 <ol start="8">
-<li><strong>缓存不友好的访问模式</strong>
-   ```cpp
-   // 错误：跳跃式访问
-   for (int k = 0; k &lt; nz; ++k)
-       for (int j = 0; j &lt; ny; ++j)
-           for (int i = 0; i &lt; nx; ++i)
-               process(i, j, k);  // 缓存未命中</li>
+<li><strong>缓存不友好的访问模式</strong></li>
 </ol>
-<p>// 正确：连续访问
-   for (int i = 0; i &lt; nx; ++i)
-       for (int j = 0; j &lt; ny; ++j)
-           for (int k = 0; k &lt; nz; ++k)
-               process(i, j, k);  // 缓存友好
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 错误：跳跃式访问</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nz</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">k</span><span class="p">)</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">ny</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">j</span><span class="p">)</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nx</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span>
+<span class="w">            </span><span class="n">process</span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">j</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="p">);</span><span class="w">  </span><span class="c1">// 缓存未命中</span>
+
+<span class="c1">// 正确：连续访问</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nx</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">ny</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">j</span><span class="p">)</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nz</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">k</span><span class="p">)</span>
+<span class="w">            </span><span class="n">process</span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">j</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="p">);</span><span class="w">  </span><span class="c1">// 缓存友好</span>
+</code></pre></div>
+
 <h2 id="_32">最佳实践检查清单</h2>
 <h3 id="_33">稀疏数据结构设计</h3>
 <ul>

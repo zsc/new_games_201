@@ -256,6 +256,7 @@ $$\hat{W}_3(k) = \text{sinc}^4(kh/2)$$
 </ol>
 <p>对于规则网格，权重计算可以优化：</p>
 <div class="codehilite"><pre><span></span><code><span class="n">对于粒子位置</span><span class="w"> </span><span class="n">x_p</span><span class="err">：</span>
+
 <span class="mf">1.</span><span class="w"> </span><span class="n">计算网格坐标</span><span class="err">：</span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">floor</span><span class="p">(</span><span class="n">x_p</span><span class="o">/</span><span class="n">h</span><span class="p">)</span>
 <span class="mf">2.</span><span class="w"> </span><span class="n">计算局部坐标</span><span class="err">：</span><span class="n">ξ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x_p</span><span class="o">/</span><span class="n">h</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">i</span>
 <span class="mf">3.</span><span class="w"> </span><span class="n">预计算一维权重</span><span class="err">：</span><span class="n">w</span><span class="o">[</span><span class="n">j</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">w</span><span class="p">(</span><span class="n">ξ</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">j</span><span class="p">)</span>
@@ -366,9 +367,9 @@ $$\mathbf{M}_g \mathbf{v}_g = \mathbf{W}^T \mathbf{M}_p \mathbf{v}_p$$
 <p>在网格上求解动量方程：
 $$\mathbf{v}_i^{n+1} = \mathbf{v}_i^n + \Delta t \frac{\mathbf{F}_i}{m_i}$$
 对于不可压缩流体，需要求解压力Poisson方程：
-$$\nabla \cdot \left(\frac{1}{\rho}\nabla p\right) = \frac{\nabla \cdot \mathbf{v}^<em>}{\Delta t}$$
+$$\nabla \cdot \left(\frac{1}{\rho}\nabla p\right) = \frac{\nabla \cdot \mathbf{v}^*}{\Delta t}$$
 速度更新：
-$$\mathbf{v}^{n+1} = \mathbf{v}^</em> - \frac{\Delta t}{\rho}\nabla p$$</p>
+$$\mathbf{v}^{n+1} = \mathbf{v}^* - \frac{\Delta t}{\rho}\nabla p$$</p>
 <ol start="3">
 <li><strong>G2P（网格到粒子）：</strong></li>
 </ol>
@@ -424,14 +425,14 @@ $$\frac{D\mathbf{v}}{Dt} = \frac{1}{\rho}(\nabla \cdot \boldsymbol{\sigma} + \ma
 FLIP通过增量更新模拟这种局部变化，避免了PIC的全局平滑。</p>
 <p><strong>核心改进的数学分析：</strong></p>
 <p>FLIP的G2P步骤改为增量形式：
-$$\mathbf{v}_p^{n+1} = \mathbf{v}_p^n + \sum_i (\mathbf{v}_i^{n+1} - \mathbf{v}_i^{n,<em>}) W_{ip}$$
-其中 $\mathbf{v}_i^{n,</em>}$ 是P2G后的网格速度。</p>
+$$\mathbf{v}_p^{n+1} = \mathbf{v}_p^n + \sum_i (\mathbf{v}_i^{n+1} - \mathbf{v}_i^{n,*}) W_{ip}$$
+其中 $\mathbf{v}_i^{n,*}$ 是P2G后的网格速度。</p>
 <p>这可以重写为：
 $$\mathbf{v}_p^{n+1} = \mathbf{v}_p^n + \Delta \mathbf{v}_p$$
 其中速度增量：
 $$\Delta \mathbf{v}_p = \sum_i \Delta \mathbf{v}_i W_{ip}$$
-$$\Delta \mathbf{v}_i = \mathbf{v}_i^{n+1} - \mathbf{v}_i^{n,<em>}$$
-</em><em>FLIP的传输算子分析：</em>*</p>
+$$\Delta \mathbf{v}_i = \mathbf{v}_i^{n+1} - \mathbf{v}_i^{n,*}$$
+<strong>FLIP的传输算子分析：</strong></p>
 <p>定义FLIP传输算子：
 $$\mathcal{T}_{FLIP} = \mathbf{I} + \mathbf{W}(\mathbf{M}_g^{-1}\mathbf{F} - \mathbf{M}_g^{-1}\mathbf{W}^T\mathbf{M}_p)$$
 其中 $\mathbf{F}$ 是网格上的力算子。</p>

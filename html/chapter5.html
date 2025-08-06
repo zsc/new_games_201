@@ -100,8 +100,8 @@ $$\begin{aligned}
 $$\phi^{*} = \mathcal{A}(\phi^n, \Delta t)$$</p>
 </li>
 <li>
-<p><strong>后向输送</strong>：将$\phi^{<em>}$输送回$n$时刻
-$$\phi^{</em><em>} = \mathcal{A}(\phi^{</em>}, -\Delta t)$$</p>
+<p><strong>后向输送</strong>：将$\phi^{*}$输送回$n$时刻
+$$\phi^{**} = \mathcal{A}(\phi^{*}, -\Delta t)$$</p>
 </li>
 <li>
 <p><strong>误差估计</strong>：计算输送误差
@@ -109,7 +109,7 @@ $$e = \frac{1}{2}(\phi^n - \phi^{**})$$</p>
 </li>
 <li>
 <p><strong>误差补偿</strong>：修正前向输送结果
-$$\tilde{\phi}^{<em>} = \phi^{</em>} + e$$</p>
+$$\tilde{\phi}^{*} = \phi^{*} + e$$</p>
 </li>
 <li>
 <p><strong>最终输送</strong>：使用修正后的值进行输送
@@ -122,15 +122,15 @@ $$\phi^{n+1} = \mathcal{A}(\tilde{\phi}^{*}, \Delta t)$$
 $$\phi^{n+1} = \phi_{exact}^{n+1} + O(\Delta x^{p+2})$$
 <strong>误差估计的理论基础</strong>：
 考虑泰勒展开，前向输送引入的误差为：
-$$\phi^<em> = \phi_{exact}^{n+1} + E_f + O(\Delta t^3)$$
+$$\phi^* = \phi_{exact}^{n+1} + E_f + O(\Delta t^3)$$
 其中$E_f$是前向输送的主要误差项。后向输送得到：
-$$\phi^{</em><em>} = \phi^n - 2E_f + O(\Delta t^3)$$
-因此误差估计$e = \frac{1}{2}(\phi^n - \phi^{</em>*}) = E_f + O(\Delta t^3)$准确捕获了主要误差。</p>
+$$\phi^{**} = \phi^n - 2E_f + O(\Delta t^3)$$
+因此误差估计$e = \frac{1}{2}(\phi^n - \phi^{**}) = E_f + O(\Delta t^3)$准确捕获了主要误差。</p>
 <p><strong>MacCormack格式的关系</strong>：
 BFECC可以看作MacCormack格式的推广。MacCormack格式的预测-校正步骤：
 $$\begin{aligned}
-\phi^{<em>} &amp;= \phi^n - \frac{\Delta t}{\Delta x}(f_{i+1}^n - f_i^n) \quad \text{(预测)} \
-\phi^{n+1} &amp;= \frac{1}{2}[\phi^n + \phi^{</em>} - \frac{\Delta t}{\Delta x}(f_i^{<em>} - f_{i-1}^{</em>})] \quad \text{(校正)}
+\phi^{*} &amp;= \phi^n - \frac{\Delta t}{\Delta x}(f_{i+1}^n - f_i^n) \quad \text{(预测)} \
+\phi^{n+1} &amp;= \frac{1}{2}[\phi^n + \phi^{*} - \frac{\Delta t}{\Delta x}(f_i^{*} - f_{i-1}^{*})] \quad \text{(校正)}
 \end{aligned}$$
 BFECC通过完整的前后输送提供了更准确的误差估计。</p>
 <h3 id="513">5.1.3 误差分析与稳定性</h3>
@@ -144,8 +144,8 @@ $$D(k) = \frac{|\hat{\phi}^{n+1}(k)|}{|\hat{\phi}^n(k)|}$$
 <li>BFECC：显著减少低频耗散，$D(k) \approx 1 - O((k\Delta x)^{2p+2})$</li>
 </ul>
 <p><strong>频谱分析</strong>：
-考虑修正波数$k^<em>$，定义相速度误差：
-$$\epsilon_\phi = \frac{k^</em> - k}{k} = \frac{\arg(\hat{\phi}^{n+1}/\hat{\phi}^n)}{Ck\Delta x} - 1$$
+考虑修正波数$k^*$，定义相速度误差：
+$$\epsilon_\phi = \frac{k^* - k}{k} = \frac{\arg(\hat{\phi}^{n+1}/\hat{\phi}^n)}{Ck\Delta x} - 1$$
 不同格式的相速度误差：</p>
 <ul>
 <li>中心差分：$\epsilon_\phi = -\frac{(k\Delta x)^2}{6} + O((k\Delta x)^4)$</li>

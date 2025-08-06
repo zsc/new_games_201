@@ -233,17 +233,17 @@ $$\frac{\partial \mathbf{u}}{\partial t} = -(\mathbf{u} \cdot \nabla)\mathbf{u} 
 投影方法的核心思想是分两步：</p>
 <p><strong>步骤1：计算中间速度场$\mathbf{u}^*$</strong></p>
 <p>忽略压力项，求解：
-$$\frac{\mathbf{u}^<em> - \mathbf{u}^n}{\Delta t} = -(\mathbf{u}^n \cdot \nabla)\mathbf{u}^n + \nu\nabla^2\mathbf{u}^n + \mathbf{f}$$
-这里$\mathbf{u}^</em>$通常不满足不可压缩条件：$\nabla \cdot \mathbf{u}^* \neq 0$</p>
+$$\frac{\mathbf{u}^* - \mathbf{u}^n}{\Delta t} = -(\mathbf{u}^n \cdot \nabla)\mathbf{u}^n + \nu\nabla^2\mathbf{u}^n + \mathbf{f}$$
+这里$\mathbf{u}^*$通常不满足不可压缩条件：$\nabla \cdot \mathbf{u}^* \neq 0$</p>
 <p><strong>步骤2：压力修正</strong></p>
 <p>寻找压力$p^{n+1}$使得：
-$$\frac{\mathbf{u}^{n+1} - \mathbf{u}^<em>}{\Delta t} = -\frac{1}{\rho}\nabla p^{n+1}$$
+$$\frac{\mathbf{u}^{n+1} - \mathbf{u}^*}{\Delta t} = -\frac{1}{\rho}\nabla p^{n+1}$$
 要求$\nabla \cdot \mathbf{u}^{n+1} = 0$，对上式取散度：
-$$\nabla \cdot \mathbf{u}^{n+1} - \nabla \cdot \mathbf{u}^</em> = -\frac{\Delta t}{\rho}\nabla^2 p^{n+1}$$
+$$\nabla \cdot \mathbf{u}^{n+1} - \nabla \cdot \mathbf{u}^* = -\frac{\Delta t}{\rho}\nabla^2 p^{n+1}$$
 由于$\nabla \cdot \mathbf{u}^{n+1} = 0$，得到压力泊松方程：
-$$\nabla^2 p^{n+1} = \frac{\rho}{\Delta t}\nabla \cdot \mathbf{u}^<em>$$
+$$\nabla^2 p^{n+1} = \frac{\rho}{\Delta t}\nabla \cdot \mathbf{u}^*$$
 求解后，更新速度场：
-$$\mathbf{u}^{n+1} = \mathbf{u}^</em> - \frac{\Delta t}{\rho}\nabla p^{n+1}$$</p>
+$$\mathbf{u}^{n+1} = \mathbf{u}^* - \frac{\Delta t}{\rho}\nabla p^{n+1}$$</p>
 <h3 id="423">4.2.3 边界条件处理</h3>
 <p>正确的边界条件对投影方法至关重要：</p>
 <ol>
@@ -373,13 +373,13 @@ $$(\nabla^2 p)_{i,j} = \frac{2}{\Delta x_i(\Delta x_i + \Delta x_{i-1})}p_{i+1,j
 </ul>
 <p><strong>兼容性条件与处理</strong></p>
 <p>对于纯Neumann边界，泊松方程的解存在当且仅当：
-$$\int_\Omega \nabla \cdot \mathbf{u}^<em> dV = \int_{\partial\Omega} \mathbf{u}^</em> \cdot \mathbf{n} dS = 0$$
+$$\int_\Omega \nabla \cdot \mathbf{u}^* dV = \int_{\partial\Omega} \mathbf{u}^* \cdot \mathbf{n} dS = 0$$
 这要求离散速度场满足全局质量守恒。</p>
 <p><strong>实际处理方法</strong>：</p>
 <ol>
 <li>
 <p><strong>全局质量修正</strong>：
-$$\mathbf{u}^<em>_{corrected} = \mathbf{u}^</em> - \frac{1}{|\Omega|}\int_\Omega \nabla \cdot \mathbf{u}^* dV$$
+$$\mathbf{u}^*_{corrected} = \mathbf{u}^* - \frac{1}{|\Omega|}\int_\Omega \nabla \cdot \mathbf{u}^* dV$$
 均匀分布误差，保持局部结构</p>
 </li>
 <li>
@@ -399,13 +399,15 @@ $$\mathbf{u}^<em>_{corrected} = \mathbf{u}^</em> - \frac{1}{|\Omega|}\int_\Omega
 </ol>
 <p><strong>效率优化策略</strong></p>
 <ol>
-<li>
-<p><strong>预计算模板</strong>：
-   对于固定网格，预计算并存储系数
-   <code>stencil[0] = 1.0 / (dx * dx)
-   stencil[1] = 1.0 / (dy * dy)
-   stencil[2] = -2.0 * (stencil[0] + stencil[1])</code></p>
-</li>
+<li><strong>预计算模板</strong>：
+   对于固定网格，预计算并存储系数</li>
+</ol>
+<div class="codehilite"><pre><span></span><code>stencil[0] = 1.0 / (dx <span class="gs">* dx)</span>
+<span class="gs">stencil[1] = 1.0 / (dy *</span> dy)
+stencil[2] = -2.0 * (stencil[0] + stencil[1])
+</code></pre></div>
+
+<ol start="2">
 <li>
 <p><strong>边界模板缓存</strong>：
    为不同边界类型预计算修正模板</p>
@@ -648,6 +650,7 @@ $$\mathbf{M}^{-1} \approx \text{MG}(\mathbf{A}, \cdot)$$</li>
 <p>对于泊松方程$\nabla^2 p = f$，矩阵-向量乘积等价于：</p>
 <div class="codehilite"><pre><span></span><code>对每个网格点 (i,j,k):
   (Ap)[i,j,k] = (6p[i,j,k] - p[i-1,j,k] - p[i+1,j,k]
+
                           - p[i,j-1,k] - p[i,j+1,k]
                           - p[i,j,k-1] - p[i,j,k+1]) / h²
 </code></pre></div>
@@ -664,6 +667,7 @@ $$\mathbf{M}^{-1} \approx \text{MG}(\mathbf{A}, \cdot)$$</li>
 $$\nabla \cdot \left(\frac{1}{\rho}\nabla p\right) = \nabla \cdot \mathbf{u}^*$$
 离散化后：</p>
 <div class="codehilite"><pre><span></span><code>(Ap)[i,j,k] = (p[i+1,j,k] - p[i,j,k]) / (ρ[i+1/2,j,k] h²)
+
             + (p[i-1,j,k] - p[i,j,k]) / (ρ[i-1/2,j,k] h²)
             + ... (其他方向类似)
 </code></pre></div>

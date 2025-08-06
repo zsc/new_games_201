@@ -188,17 +188,17 @@ $$- (m_1 + m_2)gl_1\cos\theta_1 - m_2gl_2\cos\theta_2$$
 <h3 id="214">2.1.4 边界条件处理</h3>
 <p>实际系统中常需要固定某些质点。处理方法包括：</p>
 <ol>
-<li>
-<p><strong>投影法</strong>：每步积分后将固定点的位置和速度重置
-   <code>if (particle[i].is_fixed) {
-       particle[i].position = fixed_position[i];
-       particle[i].velocity = vec3(0);
-   }</code>
-   优点：简单直接；缺点：破坏了系统的对称性</p>
-</li>
-<li>
-<p><strong>拉格朗日乘子法</strong>：添加约束力确保 $\mathbf{x}_i = \mathbf{x}_i^{fixed}$</p>
-</li>
+<li><strong>投影法</strong>：每步积分后将固定点的位置和速度重置</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">particle</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">.</span><span class="n">is_fixed</span><span class="p">)</span><span class="w"> </span><span class="err">{</span>
+<span class="w">    </span><span class="n">particle</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">.</span><span class="k">position</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fixed_position</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">;</span>
+<span class="w">    </span><span class="n">particle</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">.</span><span class="n">velocity</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">vec3</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span>
+<span class="err">}</span>
+</code></pre></div>
+
+<p>优点：简单直接；缺点：破坏了系统的对称性</p>
+<ol start="2">
+<li><strong>拉格朗日乘子法</strong>：添加约束力确保 $\mathbf{x}_i = \mathbf{x}_i^{fixed}$</li>
 </ol>
 <p>增广系统：
 $$\begin{bmatrix} \mathbf{M} &amp; \mathbf{J}^T \ \mathbf{J} &amp; \mathbf{0} \end{bmatrix} \begin{bmatrix} \ddot{\mathbf{q}} \ \boldsymbol{\lambda} \end{bmatrix} = \begin{bmatrix} \mathbf{f} \ \mathbf{b} \end{bmatrix}$$
@@ -243,75 +243,77 @@ class MassSpringSystem {
 
 <p><strong>内存布局优化</strong>：</p>
 <ol>
-<li><strong>SoA vs AoS</strong>（Structure of Arrays vs Array of Structures）：
-   ```cpp
-   // AoS - 缓存友好的单粒子访问
-   struct Particle { vec3 pos, vel; float mass; };
-   Particle particles[N];</li>
+<li><strong>SoA vs AoS</strong>（Structure of Arrays vs Array of Structures）：</li>
 </ol>
-<p>// SoA - SIMD友好的批量计算
-   struct Particles {
-       float pos_x[N], pos_y[N], pos_z[N];
-       float vel_x[N], vel_y[N], vel_z[N];
-       float mass[N];
-   };
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// AoS - 缓存友好的单粒子访问</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">Particle</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">vec3</span><span class="w"> </span><span class="n">pos</span><span class="p">,</span><span class="w"> </span><span class="n">vel</span><span class="p">;</span><span class="w"> </span><span class="kt">float</span><span class="w"> </span><span class="n">mass</span><span class="p">;</span><span class="w"> </span><span class="p">};</span>
+<span class="n">Particle</span><span class="w"> </span><span class="n">particles</span><span class="p">[</span><span class="n">N</span><span class="p">];</span>
+
+<span class="c1">// SoA - SIMD友好的批量计算</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">Particles</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">pos_x</span><span class="p">[</span><span class="n">N</span><span class="p">],</span><span class="w"> </span><span class="n">pos_y</span><span class="p">[</span><span class="n">N</span><span class="p">],</span><span class="w"> </span><span class="n">pos_z</span><span class="p">[</span><span class="n">N</span><span class="p">];</span>
+<span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">vel_x</span><span class="p">[</span><span class="n">N</span><span class="p">],</span><span class="w"> </span><span class="n">vel_y</span><span class="p">[</span><span class="n">N</span><span class="p">],</span><span class="w"> </span><span class="n">vel_z</span><span class="p">[</span><span class="n">N</span><span class="p">];</span>
+<span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">mass</span><span class="p">[</span><span class="n">N</span><span class="p">];</span>
+<span class="p">};</span>
+</code></pre></div>
+
 <ol start="2">
-<li>
-<p><strong>稀疏矩阵存储</strong>：对于大规模系统，使用CSR（Compressed Sparse Row）格式存储连接关系：
-   <code>cpp
-   struct SparseConnectivity {
-       vector&lt;int&gt; row_ptr;     // 每行的起始索引
-       vector&lt;int&gt; col_idx;     // 列索引
-       vector&lt;Spring&gt; springs;  // 对应的弹簧数据
-   };</code></p>
-</li>
-<li>
-<p><strong>缓存对齐</strong>：确保热点数据结构对齐到缓存行边界（通常64字节）：
-   <code>cpp
-   struct alignas(64) ParticleBlock {
-       vec3 positions[16];
-       vec3 velocities[16];
-   };</code></p>
-</li>
+<li><strong>稀疏矩阵存储</strong>：对于大规模系统，使用CSR（Compressed Sparse Row）格式存储连接关系：</li>
 </ol>
+<div class="codehilite"><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">SparseConnectivity</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">row_ptr</span><span class="p">;</span><span class="w">     </span><span class="c1">// 每行的起始索引</span>
+<span class="w">    </span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">col_idx</span><span class="p">;</span><span class="w">     </span><span class="c1">// 列索引</span>
+<span class="w">    </span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Spring</span><span class="o">&gt;</span><span class="w"> </span><span class="n">springs</span><span class="p">;</span><span class="w">  </span><span class="c1">// 对应的弹簧数据</span>
+<span class="p">};</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>缓存对齐</strong>：确保热点数据结构对齐到缓存行边界（通常64字节）：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">alignas</span><span class="p">(</span><span class="mi">64</span><span class="p">)</span><span class="w"> </span><span class="n">ParticleBlock</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">vec3</span><span class="w"> </span><span class="n">positions</span><span class="p">[</span><span class="mi">16</span><span class="p">];</span>
+<span class="w">    </span><span class="n">vec3</span><span class="w"> </span><span class="n">velocities</span><span class="p">[</span><span class="mi">16</span><span class="p">];</span>
+<span class="p">};</span>
+</code></pre></div>
+
 <p><strong>高级数据结构设计</strong>：</p>
 <ol start="4">
-<li>
-<p><strong>层次化表示</strong>：
-   <code>cpp
-   struct HierarchicalMassSpring {
-       // 细节层级
-       vector&lt;MassSpringSystem&gt; levels;
-       // 层级间映射
-       vector&lt;InterLevelMapping&gt; mappings;
-       // 自适应细化准则
-       function&lt;bool(const Spring&amp;)&gt; refinement_criterion;
-   };</code></p>
-</li>
-<li>
-<p><strong>时间相关缓存</strong>：
-   <code>cpp
-   struct TemporalCache {
-       // 上一步的力（用于高阶积分）
-       vector&lt;vec3&gt; forces_prev;
-       // 预测位置（用于碰撞检测）
-       vector&lt;vec3&gt; positions_predicted;
-       // 雅可比矩阵（可重用）
-       SparseMatrix jacobian;
-   };</code></p>
-</li>
-<li>
-<p><strong>并行友好的分区</strong>：
-   <code>cpp
-   struct ParallelPartition {
-       vector&lt;int&gt; particle_to_partition;
-       vector&lt;vector&lt;int&gt;&gt; partition_particles;
-       vector&lt;vector&lt;int&gt;&gt; boundary_particles;
-       vector&lt;SpinLock&gt; partition_locks;
-   };</code></p>
-</li>
+<li><strong>层次化表示</strong>：</li>
 </ol>
+<div class="codehilite"><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">HierarchicalMassSpring</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// 细节层级</span>
+<span class="w">    </span><span class="n">vector</span><span class="o">&lt;</span><span class="n">MassSpringSystem</span><span class="o">&gt;</span><span class="w"> </span><span class="n">levels</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// 层级间映射</span>
+<span class="w">    </span><span class="n">vector</span><span class="o">&lt;</span><span class="n">InterLevelMapping</span><span class="o">&gt;</span><span class="w"> </span><span class="n">mappings</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// 自适应细化准则</span>
+<span class="w">    </span><span class="n">function</span><span class="o">&lt;</span><span class="kt">bool</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Spring</span><span class="o">&amp;</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="n">refinement_criterion</span><span class="p">;</span>
+<span class="p">};</span>
+</code></pre></div>
+
+<ol start="5">
+<li><strong>时间相关缓存</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">TemporalCache</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// 上一步的力（用于高阶积分）</span>
+<span class="w">    </span><span class="n">vector</span><span class="o">&lt;</span><span class="n">vec3</span><span class="o">&gt;</span><span class="w"> </span><span class="n">forces_prev</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// 预测位置（用于碰撞检测）</span>
+<span class="w">    </span><span class="n">vector</span><span class="o">&lt;</span><span class="n">vec3</span><span class="o">&gt;</span><span class="w"> </span><span class="n">positions_predicted</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// 雅可比矩阵（可重用）</span>
+<span class="w">    </span><span class="n">SparseMatrix</span><span class="w"> </span><span class="n">jacobian</span><span class="p">;</span>
+<span class="p">};</span>
+</code></pre></div>
+
+<ol start="6">
+<li><strong>并行友好的分区</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">ParallelPartition</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">particle_to_partition</span><span class="p">;</span>
+<span class="w">    </span><span class="n">vector</span><span class="o">&lt;</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">partition_particles</span><span class="p">;</span>
+<span class="w">    </span><span class="n">vector</span><span class="o">&lt;</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">boundary_particles</span><span class="p">;</span>
+<span class="w">    </span><span class="n">vector</span><span class="o">&lt;</span><span class="n">SpinLock</span><span class="o">&gt;</span><span class="w"> </span><span class="n">partition_locks</span><span class="p">;</span>
+<span class="p">};</span>
+</code></pre></div>
+
 <p><strong>图着色优化</strong>：</p>
 <p>为了并行计算弹簧力而不产生竞争条件，使用图着色算法：</p>
 <div class="codehilite"><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">GraphColoring</span><span class="w"> </span><span class="p">{</span>
@@ -640,18 +642,21 @@ $$\Delta t = \min\left(\Delta t_{max}, \frac{CFL \cdot h}{|\mathbf{v}|_{max}}\ri
 其中 $h$ 是最小边长，$CFL \approx 0.5$ 是Courant数</p>
 </li>
 <li>
-<p><strong>GPU并行化</strong>：弹簧力计算天然并行
-   <code>cuda
-   __global__ void compute_spring_forces(Particle* p, Spring* s, vec3* forces) {
-       int tid = blockIdx.x * blockDim.x + threadIdx.x;
-       if (tid &lt; num_springs) {
-           // 每个线程处理一个弹簧
-           vec3 force = compute_single_spring_force(p, s[tid]);
-           atomicAdd(&amp;forces[s[tid].i], force);
-           atomicAdd(&amp;forces[s[tid].j], -force);
-       }
-   }</code></p>
+<p><strong>GPU并行化</strong>：弹簧力计算天然并行</p>
 </li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="kr">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">compute_spring_forces</span><span class="p">(</span><span class="n">Particle</span><span class="o">*</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">Spring</span><span class="o">*</span><span class="w"> </span><span class="n">s</span><span class="p">,</span><span class="w"> </span><span class="n">vec3</span><span class="o">*</span><span class="w"> </span><span class="n">forces</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">tid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">threadIdx</span><span class="p">.</span><span class="n">x</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">tid</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">num_springs</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// 每个线程处理一个弹簧</span>
+<span class="w">        </span><span class="n">vec3</span><span class="w"> </span><span class="n">force</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">compute_single_spring_force</span><span class="p">(</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">s</span><span class="p">[</span><span class="n">tid</span><span class="p">]);</span>
+<span class="w">        </span><span class="n">atomicAdd</span><span class="p">(</span><span class="o">&amp;</span><span class="n">forces</span><span class="p">[</span><span class="n">s</span><span class="p">[</span><span class="n">tid</span><span class="p">].</span><span class="n">i</span><span class="p">],</span><span class="w"> </span><span class="n">force</span><span class="p">);</span>
+<span class="w">        </span><span class="n">atomicAdd</span><span class="p">(</span><span class="o">&amp;</span><span class="n">forces</span><span class="p">[</span><span class="n">s</span><span class="p">[</span><span class="n">tid</span><span class="p">].</span><span class="n">j</span><span class="p">],</span><span class="w"> </span><span class="o">-</span><span class="n">force</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<ol start="4">
 <li>
 <p><strong>稀疏性利用</strong>：大部分质点间无直接相互作用
    - 使用邻接表存储连接关系
@@ -687,17 +692,19 @@ $$\mathbf{q} = \mathbf{q}_0 + \mathbf{U}\mathbf{r}$$
 <p>降维动力学方程：
 $$\mathbf{U}^T\mathbf{M}\mathbf{U}\ddot{\mathbf{r}} = \mathbf{U}^T\mathbf{f}(\mathbf{q}_0 + \mathbf{U}\mathbf{r})$$</p>
 <ol start="9">
-<li><strong>GPU内存优化</strong>：
-   ```cuda
-   // 纹理内存存储只读数据
-   texture<float4, 1> tex_positions;
-   texture<float4, 1> tex_velocities;</li>
+<li><strong>GPU内存优化</strong>：</li>
 </ol>
-<p>// 共享内存缓存局部数据
-   <strong>shared</strong> float3 shared_positions[BLOCK_SIZE];</p>
-<p>// 合并内存访问
-   float4 pos_vel = reinterpret_cast<float4*>(particle_data)[tid];
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 纹理内存存储只读数据</span>
+<span class="n">texture</span><span class="o">&lt;</span><span class="kt">float4</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tex_positions</span><span class="p">;</span>
+<span class="n">texture</span><span class="o">&lt;</span><span class="kt">float4</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tex_velocities</span><span class="p">;</span>
+
+<span class="c1">// 共享内存缓存局部数据</span>
+<span class="kt">__shared__</span><span class="w"> </span><span class="kt">float3</span><span class="w"> </span><span class="n">shared_positions</span><span class="p">[</span><span class="n">BLOCK_SIZE</span><span class="p">];</span>
+
+<span class="c1">// 合并内存访问</span>
+<span class="kt">float4</span><span class="w"> </span><span class="n">pos_vel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">reinterpret_cast</span><span class="o">&lt;</span><span class="kt">float4</span><span class="o">*&gt;</span><span class="p">(</span><span class="n">particle_data</span><span class="p">)[</span><span class="n">tid</span><span class="p">];</span>
+</code></pre></div>
+
 <ol start="10">
 <li>
 <p><strong>混合精度计算</strong>：</p>
@@ -717,14 +724,16 @@ $$\mathbf{U}^T\mathbf{M}\mathbf{U}\ddot{\mathbf{r}} = \mathbf{U}^T\mathbf{f}(\ma
 </li>
 <li>
 <p><strong>自适应网格细化</strong>（AMR）：
-    高应变区域动态细化：
-        <code>if (strain &gt; threshold) {
-            subdivide_triangle(tri);
-            redistribute_mass();
-            update_connectivity();
-        }</code></p>
+    高应变区域动态细化：</p>
 </li>
 </ol>
+<div class="codehilite"><pre><span></span><code>if (strain &gt; threshold) {
+    subdivide_triangle(tri);
+    redistribute_mass();
+    update_connectivity();
+}
+</code></pre></div>
+
 <h3 id="226">2.2.6 高级布料效果</h3>
 <h4 id="_13">撕裂模拟</h4>
 <p>当弹簧应变超过阈值时触发撕裂：
@@ -862,6 +871,7 @@ $$\nabla_{\mathbf{x}_j} C_i = \frac{1}{\rho_0} \begin{cases}
 <span class="w">   </span><span class="n">a</span><span class="mf">.</span><span class="w"> </span><span class="n">计算密度ρi</span>
 <span class="w">   </span><span class="n">b</span><span class="mf">.</span><span class="w"> </span><span class="n">计算位置修正Δxi</span>
 <span class="w">   </span><span class="n">c</span><span class="mf">.</span><span class="w"> </span><span class="n">更新位置</span><span class="err">：</span><span class="n">x</span><span class="o">*</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="o">*</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">Δx</span>
+
 <span class="mf">4.</span><span class="w"> </span><span class="n">更新速度</span><span class="err">：</span><span class="n">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="o">*</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">Δt</span>
 <span class="mf">5.</span><span class="w"> </span><span class="n">应用涡旋约束和XSPH粘性</span>
 </code></pre></div>

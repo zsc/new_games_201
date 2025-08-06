@@ -285,25 +285,26 @@ $$\Delta t \leq 2\sqrt{\frac{m}{k}}$$
 <h4 id="2">2. <strong>依赖分析</strong></h4>
 <p>编译器构建依赖图，识别三种数据危险：</p>
 <ul>
-<li>
-<p><strong>RAW (Read-After-Write)</strong>：真依赖
-  <code>python
-  a[i] = b[i] + 1
-  c[i] = a[i] * 2  # 依赖上一行的写入</code></p>
-</li>
-<li>
-<p><strong>WAR (Write-After-Read)</strong>：反依赖
-  <code>python
-  b[i] = a[i] + 1
-  a[i] = c[i] * 2  # 必须在读取后写入</code></p>
-</li>
-<li>
-<p><strong>WAW (Write-After-Write)</strong>：输出依赖
-  <code>python
-  a[i] = b[i] + 1
-  a[i] = c[i] * 2  # 两次写入同一位置</code></p>
-</li>
+<li><strong>RAW (Read-After-Write)</strong>：真依赖</li>
 </ul>
+<div class="codehilite"><pre><span></span><code><span class="n">a</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">b</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span>
+<span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">a</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">*</span> <span class="mi">2</span>  <span class="c1"># 依赖上一行的写入</span>
+</code></pre></div>
+
+<ul>
+<li><strong>WAR (Write-After-Read)</strong>：反依赖</li>
+</ul>
+<div class="codehilite"><pre><span></span><code><span class="n">b</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">a</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span>
+<span class="n">a</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">*</span> <span class="mi">2</span>  <span class="c1"># 必须在读取后写入</span>
+</code></pre></div>
+
+<ul>
+<li><strong>WAW (Write-After-Write)</strong>：输出依赖</li>
+</ul>
+<div class="codehilite"><pre><span></span><code><span class="n">a</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">b</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span>
+<span class="n">a</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">*</span> <span class="mi">2</span>  <span class="c1"># 两次写入同一位置</span>
+</code></pre></div>
+
 <h4 id="3">3. <strong>任务图构建与调度</strong></h4>
 <p>Taichi将程序转换为有向无环图（DAG）：</p>
 <div class="codehilite"><pre><span></span><code>┌─────────────┐     ┌─────────────┐
@@ -480,56 +481,59 @@ $$E = \frac{S(n)}{n} = \frac{T_1}{n \times T_n}$$</p>
 
 <h3 id="126">1.2.6 性能调优技巧</h3>
 <ol>
-<li><strong>减少内核启动开销</strong>
-   ```python
-   # 坏：多次kernel调用
-   for i in range(100):
-       update_step()</li>
+<li><strong>减少内核启动开销</strong></li>
 </ol>
-<p># 好：批量处理
-   @ti.kernel
-   def update_steps(n: ti.i32):
-       for step in range(n):
-           # 所有计算在一个kernel中
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 坏：多次kernel调用</span>
+<span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">100</span><span class="p">):</span>
+    <span class="n">update_step</span><span class="p">()</span>
+
+<span class="c1"># 好：批量处理</span>
+<span class="nd">@ti</span><span class="o">.</span><span class="n">kernel</span>
+<span class="k">def</span> <span class="nf">update_steps</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">i32</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
+        <span class="c1"># 所有计算在一个kernel中</span>
+</code></pre></div>
+
 <ol start="2">
-<li>
-<p><strong>利用共享内存（GPU）</strong>
-   <code>python
-   @ti.kernel
-   def matmul_tiled(A: ti.template(), B: ti.template(), C: ti.template()):
-       ti.block_local(A_shared, B_shared)  # 声明共享内存
-       # 分块矩阵乘法实现</code></p>
-</li>
-<li>
-<p><strong>避免分支分歧</strong>
-   <code>python
-   # 使用条件赋值代替if-else
-   result = ti.select(condition, value_true, value_false)</code></p>
-</li>
-<li>
-<p><strong>内存访问优化</strong>
-   <code>python
-   # 结构体数组（SoA）布局
-   particle_x = ti.field(ti.f32, shape=n)
-   particle_y = ti.field(ti.f32, shape=n)
-   # 而非数组结构体（AoS）</code></p>
-</li>
+<li><strong>利用共享内存（GPU）</strong></li>
 </ol>
+<div class="codehilite"><pre><span></span><code><span class="nd">@ti</span><span class="o">.</span><span class="n">kernel</span>
+<span class="k">def</span> <span class="nf">matmul_tiled</span><span class="p">(</span><span class="n">A</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">template</span><span class="p">(),</span> <span class="n">B</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">template</span><span class="p">(),</span> <span class="n">C</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">template</span><span class="p">()):</span>
+    <span class="n">ti</span><span class="o">.</span><span class="n">block_local</span><span class="p">(</span><span class="n">A_shared</span><span class="p">,</span> <span class="n">B_shared</span><span class="p">)</span>  <span class="c1"># 声明共享内存</span>
+    <span class="c1"># 分块矩阵乘法实现</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>避免分支分歧</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 使用条件赋值代替if-else</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">ti</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">condition</span><span class="p">,</span> <span class="n">value_true</span><span class="p">,</span> <span class="n">value_false</span><span class="p">)</span>
+</code></pre></div>
+
+<ol start="4">
+<li><strong>内存访问优化</strong></li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 结构体数组（SoA）布局</span>
+<span class="n">particle_x</span> <span class="o">=</span> <span class="n">ti</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">ti</span><span class="o">.</span><span class="n">f32</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
+<span class="n">particle_y</span> <span class="o">=</span> <span class="n">ti</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">ti</span><span class="o">.</span><span class="n">f32</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="n">n</span><span class="p">)</span>
+<span class="c1"># 而非数组结构体（AoS）</span>
+</code></pre></div>
+
 <h2 id="13-dopoop">1.3 面向数据的编程（DOP）与面向对象编程（OOP）</h2>
 <h3 id="131-dop">1.3.1 DOP核心思想</h3>
 <p>面向数据的编程关注数据布局和访问模式，以优化缓存性能：</p>
 <ol>
-<li><strong>结构体数组（SoA）vs 数组结构体（AoS）</strong>：
-   ```python
-   # AoS（缓存不友好）
-   particles = [(x0,y0,z0,vx0,vy0,vz0), (x1,y1,z1,vx1,vy1,vz1), ...]</li>
+<li><strong>结构体数组（SoA）vs 数组结构体（AoS）</strong>：</li>
 </ol>
-<p># SoA（缓存友好）
-   positions_x = [x0, x1, x2, ...]
-   positions_y = [y0, y1, y2, ...]
-   velocities_x = [vx0, vx1, vx2, ...]
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># AoS（缓存不友好）</span>
+<span class="n">particles</span> <span class="o">=</span> <span class="p">[(</span><span class="n">x0</span><span class="p">,</span><span class="n">y0</span><span class="p">,</span><span class="n">z0</span><span class="p">,</span><span class="n">vx0</span><span class="p">,</span><span class="n">vy0</span><span class="p">,</span><span class="n">vz0</span><span class="p">),</span> <span class="p">(</span><span class="n">x1</span><span class="p">,</span><span class="n">y1</span><span class="p">,</span><span class="n">z1</span><span class="p">,</span><span class="n">vx1</span><span class="p">,</span><span class="n">vy1</span><span class="p">,</span><span class="n">vz1</span><span class="p">),</span> <span class="o">...</span><span class="p">]</span>
+
+<span class="c1"># SoA（缓存友好）</span>
+<span class="n">positions_x</span> <span class="o">=</span> <span class="p">[</span><span class="n">x0</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+<span class="n">positions_y</span> <span class="o">=</span> <span class="p">[</span><span class="n">y0</span><span class="p">,</span> <span class="n">y1</span><span class="p">,</span> <span class="n">y2</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+<span class="n">velocities_x</span> <span class="o">=</span> <span class="p">[</span><span class="n">vx0</span><span class="p">,</span> <span class="n">vx1</span><span class="p">,</span> <span class="n">vx2</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+</code></pre></div>
+
 <ol start="2">
 <li>
 <p><strong>内存访问局部性</strong>：
@@ -551,90 +555,92 @@ $$\text{缓存命中率} = \frac{\text{缓存命中次数}}{\text{总访问次�
 <h3 id="133-taichidop">1.3.3 Taichi中的DOP实践</h3>
 <p>Taichi提供的DOP工具：</p>
 <ol>
-<li>
-<p><strong>场（Field）</strong>：高效的多维数组
-   <code>python
-   density = ti.field(dtype=ti.f32, shape=(nx, ny, nz))
-   velocity = ti.Vector.field(3, dtype=ti.f32, shape=(nx, ny, nz))</code></p>
-</li>
-<li>
-<p><strong>稀疏数据结构</strong>：
-   <code>python
-   block = ti.root.pointer(ti.ijk, (bx, by, bz))
-   block.dense(ti.ijk, (8, 8, 8)).place(density)</code></p>
-</li>
-<li>
-<p><strong>数据布局控制</strong>：
+<li><strong>场（Field）</strong>：高效的多维数组</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="n">density</span> <span class="o">=</span> <span class="n">ti</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">ti</span><span class="o">.</span><span class="n">f32</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="n">nx</span><span class="p">,</span> <span class="n">ny</span><span class="p">,</span> <span class="n">nz</span><span class="p">))</span>
+<span class="n">velocity</span> <span class="o">=</span> <span class="n">ti</span><span class="o">.</span><span class="n">Vector</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">ti</span><span class="o">.</span><span class="n">f32</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="n">nx</span><span class="p">,</span> <span class="n">ny</span><span class="p">,</span> <span class="n">nz</span><span class="p">))</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>稀疏数据结构</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="n">block</span> <span class="o">=</span> <span class="n">ti</span><span class="o">.</span><span class="n">root</span><span class="o">.</span><span class="n">pointer</span><span class="p">(</span><span class="n">ti</span><span class="o">.</span><span class="n">ijk</span><span class="p">,</span> <span class="p">(</span><span class="n">bx</span><span class="p">,</span> <span class="n">by</span><span class="p">,</span> <span class="n">bz</span><span class="p">))</span>
+<span class="n">block</span><span class="o">.</span><span class="n">dense</span><span class="p">(</span><span class="n">ti</span><span class="o">.</span><span class="n">ijk</span><span class="p">,</span> <span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">8</span><span class="p">))</span><span class="o">.</span><span class="n">place</span><span class="p">(</span><span class="n">density</span><span class="p">)</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>数据布局控制</strong>：
    - <code>ti.layout.aos</code>：数组结构体
-   - <code>ti.layout.soa</code>：结构体数组</p>
-</li>
+   - <code>ti.layout.soa</code>：结构体数组</li>
 </ol>
 <h2 id="14">1.4 元编程技巧与调试方法</h2>
 <h3 id="141-taichi">1.4.1 Taichi中的元编程</h3>
 <p>元编程允许在编译时生成和优化代码：</p>
 <ol>
-<li>
-<p><strong>模板元编程</strong>：
-   <code>python
-   @ti.func
-   def vector_norm(v, p: ti.template()):
-       if ti.static(p == 2):
-           return ti.sqrt(v.dot(v))  # L2范数，编译时优化
-       elif ti.static(p == 1):
-           return ti.abs(v).sum()    # L1范数</code></p>
-</li>
-<li>
-<p><strong>编译时常量折叠</strong>：
-   <code>python
-   @ti.kernel
-   def compute():
-       for i in range(ti.static(N)):  # N在编译时确定
-           result[i] = ti.static(2 * pi) * data[i]</code></p>
-</li>
-<li>
-<p><strong>维度无关编程</strong>：
-   <code>python
-   @ti.kernel
-   def laplacian(f: ti.template(), L: ti.template()):
-       for I in ti.grouped(f):
-           L[I] = 0.0
-           for d in ti.static(range(f.n)):
-               L[I] += f[I + ti.Vector.unit(d, f.n)] + \
-                       f[I - ti.Vector.unit(d, f.n)] - 2 * f[I]</code></p>
-</li>
+<li><strong>模板元编程</strong>：</li>
 </ol>
+<div class="codehilite"><pre><span></span><code><span class="nd">@ti</span><span class="o">.</span><span class="n">func</span>
+<span class="k">def</span> <span class="nf">vector_norm</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">template</span><span class="p">()):</span>
+    <span class="k">if</span> <span class="n">ti</span><span class="o">.</span><span class="n">static</span><span class="p">(</span><span class="n">p</span> <span class="o">==</span> <span class="mi">2</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">ti</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">v</span><span class="o">.</span><span class="n">dot</span><span class="p">(</span><span class="n">v</span><span class="p">))</span>  <span class="c1"># L2范数，编译时优化</span>
+    <span class="k">elif</span> <span class="n">ti</span><span class="o">.</span><span class="n">static</span><span class="p">(</span><span class="n">p</span> <span class="o">==</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">ti</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">v</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>    <span class="c1"># L1范数</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>编译时常量折叠</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="nd">@ti</span><span class="o">.</span><span class="n">kernel</span>
+<span class="k">def</span> <span class="nf">compute</span><span class="p">():</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ti</span><span class="o">.</span><span class="n">static</span><span class="p">(</span><span class="n">N</span><span class="p">)):</span>  <span class="c1"># N在编译时确定</span>
+        <span class="n">result</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">ti</span><span class="o">.</span><span class="n">static</span><span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">pi</span><span class="p">)</span> <span class="o">*</span> <span class="n">data</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>维度无关编程</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="nd">@ti</span><span class="o">.</span><span class="n">kernel</span>
+<span class="k">def</span> <span class="nf">laplacian</span><span class="p">(</span><span class="n">f</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">template</span><span class="p">(),</span> <span class="n">L</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">template</span><span class="p">()):</span>
+    <span class="k">for</span> <span class="n">I</span> <span class="ow">in</span> <span class="n">ti</span><span class="o">.</span><span class="n">grouped</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+        <span class="n">L</span><span class="p">[</span><span class="n">I</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">ti</span><span class="o">.</span><span class="n">static</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">n</span><span class="p">)):</span>
+            <span class="n">L</span><span class="p">[</span><span class="n">I</span><span class="p">]</span> <span class="o">+=</span> <span class="n">f</span><span class="p">[</span><span class="n">I</span> <span class="o">+</span> <span class="n">ti</span><span class="o">.</span><span class="n">Vector</span><span class="o">.</span><span class="n">unit</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">n</span><span class="p">)]</span> <span class="o">+</span> \
+                    <span class="n">f</span><span class="p">[</span><span class="n">I</span> <span class="o">-</span> <span class="n">ti</span><span class="o">.</span><span class="n">Vector</span><span class="o">.</span><span class="n">unit</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">n</span><span class="p">)]</span> <span class="o">-</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">f</span><span class="p">[</span><span class="n">I</span><span class="p">]</span>
+</code></pre></div>
+
 <h3 id="142">1.4.2 调试技巧</h3>
 <ol>
-<li>
-<p><strong>断言与边界检查</strong>：
-   <code>python
-   @ti.kernel
-   def safe_access(arr: ti.template(), idx: int):
-       ti.assert(0 &lt;= idx &lt; arr.shape[0], "Index out of bounds")
-       return arr[idx]</code></p>
-</li>
-<li>
-<p><strong>打印调试</strong>：
-   <code>python
-   @ti.kernel
-   def debug_kernel():
-       for i in range(10):
-           if i == 5:
-               print(f"Debug: i={i}, value={data[i]}")</code></p>
-</li>
-<li>
-<p><strong>可视化调试</strong>：使用Taichi的GUI系统实时显示模拟状态</p>
-</li>
+<li><strong>断言与边界检查</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="nd">@ti</span><span class="o">.</span><span class="n">kernel</span>
+<span class="k">def</span> <span class="nf">safe_access</span><span class="p">(</span><span class="n">arr</span><span class="p">:</span> <span class="n">ti</span><span class="o">.</span><span class="n">template</span><span class="p">(),</span> <span class="n">idx</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
+    <span class="n">ti</span><span class="o">.</span><span class="k">assert</span><span class="p">(</span><span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">&quot;Index out of bounds&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">arr</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
+</code></pre></div>
+
+<ol start="2">
+<li><strong>打印调试</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="nd">@ti</span><span class="o">.</span><span class="n">kernel</span>
+<span class="k">def</span> <span class="nf">debug_kernel</span><span class="p">():</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">10</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">i</span> <span class="o">==</span> <span class="mi">5</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Debug: i=</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">, value=</span><span class="si">{</span><span class="n">data</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<ol start="3">
+<li><strong>可视化调试</strong>：使用Taichi的GUI系统实时显示模拟状态</li>
 </ol>
 <h3 id="143">1.4.3 性能分析工具</h3>
 <ol>
-<li>
-<p><strong>计时工具</strong>：
-   <code>python
-   ti.profiler.clear_kernel_profiler_info()
-   # 运行kernel
-   ti.profiler.print_kernel_profiler_info()</code></p>
-</li>
+<li><strong>计时工具</strong>：</li>
+</ol>
+<div class="codehilite"><pre><span></span><code><span class="n">ti</span><span class="o">.</span><span class="n">profiler</span><span class="o">.</span><span class="n">clear_kernel_profiler_info</span><span class="p">()</span>
+<span class="c1"># 运行kernel</span>
+<span class="n">ti</span><span class="o">.</span><span class="n">profiler</span><span class="o">.</span><span class="n">print_kernel_profiler_info</span><span class="p">()</span>
+</code></pre></div>
+
+<ol start="2">
 <li>
 <p><strong>内存分析</strong>：
    - 峰值内存使用
@@ -907,14 +913,15 @@ $$|H(\mathbf{q}_{n+1}, \mathbf{p}_{n+1}) - H(\mathbf{q}_n, \mathbf{p}_n)| = O(\D
 <h2 id="17">1.7 常见陷阱与错误</h2>
 <h3 id="171">1.7.1 数值稳定性陷阱</h3>
 <ol>
-<li><strong>忽视CFL条件</strong>
-   ```python
-   # 错误：固定时间步可能违反CFL
-   dt = 0.01  # 固定值</li>
+<li><strong>忽视CFL条件</strong></li>
 </ol>
-<p># 正确：动态检查CFL
-   dt = min(0.01, CFL * dx / max_velocity)
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 错误：固定时间步可能违反CFL</span>
+<span class="n">dt</span> <span class="o">=</span> <span class="mf">0.01</span>  <span class="c1"># 固定值</span>
+
+<span class="c1"># 正确：动态检查CFL</span>
+<span class="n">dt</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">CFL</span> <span class="o">*</span> <span class="n">dx</span> <span class="o">/</span> <span class="n">max_velocity</span><span class="p">)</span>
+</code></pre></div>
+
 <ol start="2">
 <li><strong>显式积分的刚性问题</strong>
    - 症状：需要极小时间步才能稳定
@@ -923,20 +930,21 @@ $$|H(\mathbf{q}_{n+1}, \mathbf{p}_{n+1}) - H(\mathbf{q}_n, \mathbf{p}_n)| = O(\D
 </ol>
 <h3 id="172">1.7.2 并行化陷阱</h3>
 <ol>
-<li><strong>数据竞争</strong>
-   ```python
-   # 错误：多线程同时写入
-   @ti.kernel
-   def update():
-       for i in range(n):
-           grid[i] += grid[i-1]  # 依赖关系！</li>
+<li><strong>数据竞争</strong></li>
 </ol>
-<p># 正确：使用双缓冲
-   @ti.kernel
-   def update():
-       for i in range(n):
-           grid_new[i] = grid[i] + grid[i-1]
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 错误：多线程同时写入</span>
+<span class="nd">@ti</span><span class="o">.</span><span class="n">kernel</span>
+<span class="k">def</span> <span class="nf">update</span><span class="p">():</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
+        <span class="n">grid</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">+=</span> <span class="n">grid</span><span class="p">[</span><span class="n">i</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>  <span class="c1"># 依赖关系！</span>
+
+<span class="c1"># 正确：使用双缓冲</span>
+<span class="nd">@ti</span><span class="o">.</span><span class="n">kernel</span>
+<span class="k">def</span> <span class="nf">update</span><span class="p">():</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
+        <span class="n">grid_new</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">grid</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">+</span> <span class="n">grid</span><span class="p">[</span><span class="n">i</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+</code></pre></div>
+
 <ol start="2">
 <li>
 <p><strong>伪共享（False Sharing）</strong>
@@ -951,18 +959,19 @@ $$|H(\mathbf{q}_{n+1}, \mathbf{p}_{n+1}) - H(\mathbf{q}_n, \mathbf{p}_n)| = O(\D
 </ol>
 <h3 id="173">1.7.3 内存访问陷阱</h3>
 <ol>
-<li><strong>缓存不友好的访问模式</strong>
-   ```python
-   # 错误：列优先访问行优先数组
-   for j in range(ny):
-       for i in range(nx):
-           process(array[i][j])  # 跨步访问</li>
+<li><strong>缓存不友好的访问模式</strong></li>
 </ol>
-<p># 正确：匹配存储顺序
-   for i in range(nx):
-       for j in range(ny):
-           process(array[i][j])  # 连续访问
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 错误：列优先访问行优先数组</span>
+<span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ny</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nx</span><span class="p">):</span>
+        <span class="n">process</span><span class="p">(</span><span class="n">array</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="n">j</span><span class="p">])</span>  <span class="c1"># 跨步访问</span>
+
+<span class="c1"># 正确：匹配存储顺序</span>
+<span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nx</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ny</span><span class="p">):</span>
+        <span class="n">process</span><span class="p">(</span><span class="n">array</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="n">j</span><span class="p">])</span>  <span class="c1"># 连续访问</span>
+</code></pre></div>
+
 <ol start="2">
 <li><strong>内存泄漏</strong>
    - 忘记释放临时分配的大数组
@@ -970,31 +979,33 @@ $$|H(\mathbf{q}_{n+1}, \mathbf{p}_{n+1}) - H(\mathbf{q}_n, \mathbf{p}_n)| = O(\D
 </ol>
 <h3 id="174">1.7.4 浮点精度陷阱</h3>
 <ol>
-<li><strong>累积误差</strong>
-   ```python
-   # 错误：小量累加到大量
-   total = 1e6
-   for i in range(1000000):
-       total += 1e-6  # 精度损失</li>
+<li><strong>累积误差</strong></li>
 </ol>
-<p># 正确：Kahan求和算法
-   total = 1e6
-   c = 0.0
-   for i in range(1000000):
-       y = 1e-6 - c
-       t = total + y
-       c = (t - total) - y
-       total = t
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 错误：小量累加到大量</span>
+<span class="n">total</span> <span class="o">=</span> <span class="mf">1e6</span>
+<span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1000000</span><span class="p">):</span>
+    <span class="n">total</span> <span class="o">+=</span> <span class="mf">1e-6</span>  <span class="c1"># 精度损失</span>
+
+<span class="c1"># 正确：Kahan求和算法</span>
+<span class="n">total</span> <span class="o">=</span> <span class="mf">1e6</span>
+<span class="n">c</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1000000</span><span class="p">):</span>
+    <span class="n">y</span> <span class="o">=</span> <span class="mf">1e-6</span> <span class="o">-</span> <span class="n">c</span>
+    <span class="n">t</span> <span class="o">=</span> <span class="n">total</span> <span class="o">+</span> <span class="n">y</span>
+    <span class="n">c</span> <span class="o">=</span> <span class="p">(</span><span class="n">t</span> <span class="o">-</span> <span class="n">total</span><span class="p">)</span> <span class="o">-</span> <span class="n">y</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="n">t</span>
+</code></pre></div>
+
 <ol start="2">
-<li><strong>不当的比较</strong>
-   ```python
-   # 错误
-   if velocity == 0.0:</li>
+<li><strong>不当的比较</strong></li>
 </ol>
-<p># 正确
-   if abs(velocity) &lt; 1e-10:
-   ```</p>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 错误</span>
+<span class="k">if</span> <span class="n">velocity</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
+
+<span class="c1"># 正确</span>
+<span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">velocity</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-10</span><span class="p">:</span>
+</code></pre></div>
+
 <h3 id="175">1.7.5 调试困难</h3>
 <ol>
 <li>

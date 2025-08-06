@@ -201,9 +201,9 @@ $$\Psi = \frac{\lambda}{2}(\text{tr}\mathbf{E})^2 + \mu \mathbf{E} : \mathbf{E}$
 <h4 id="_13">互补能原理</h4>
 <p>除了最小势能原理，还存在基于应力的互补能原理：</p>
 <p><strong>余能泛函</strong>：
-$$\Pi^<em>(\boldsymbol{\sigma}) = \int_\Omega \Psi^</em>(\boldsymbol{\sigma}) \, d\Omega - \int_{\Gamma_u} (\boldsymbol{\sigma} \cdot \mathbf{n}) \cdot \overline{\mathbf{u}} \, d\Gamma$$
-其中 $\Psi^<em>$ 是余能密度，通过Legendre变换得到：
-$$\Psi^</em>(\boldsymbol{\sigma}) = \boldsymbol{\sigma} : \boldsymbol{\varepsilon} - \Psi(\boldsymbol{\varepsilon})$$
+$$\Pi^*(\boldsymbol{\sigma}) = \int_\Omega \Psi^*(\boldsymbol{\sigma}) \, d\Omega - \int_{\Gamma_u} (\boldsymbol{\sigma} \cdot \mathbf{n}) \cdot \overline{\mathbf{u}} \, d\Gamma$$
+其中 $\Psi^*$ 是余能密度，通过Legendre变换得到：
+$$\Psi^*(\boldsymbol{\sigma}) = \boldsymbol{\sigma} : \boldsymbol{\varepsilon} - \Psi(\boldsymbol{\varepsilon})$$
 对于线弹性材料：
 $$\Psi^* = \frac{1}{2} \boldsymbol{\sigma} : \mathbb{S} : \boldsymbol{\sigma}$$
 其中 $\mathbb{S} = \mathbb{C}^{-1}$ 是柔度张量。</p>
@@ -480,17 +480,16 @@ $$\begin{bmatrix} \mathbf{A} &amp; \mathbf{B}^T \ \mathbf{B} &amp; -\mathbf{C} \
 <h4 id="_29">直接置换法（行列消元法）</h4>
 <p>最直观的方法是直接修改线性系统。对于约束 $u_i = \overline{u}_i$：</p>
 <ol>
-<li><strong>保持对称性的实现</strong>：
-   ```
-   对于第i个约束自由度：</li>
+<li><strong>保持对称性的实现</strong>：</li>
 </ol>
-<ul>
-<li>将K的第i行和第i列移到右端项</li>
-<li>设置 K[i,i] = 1, K[i,j] = K[j,i] = 0 (j≠i)</li>
-<li>修改载荷：F[j] = F[j] - K[j,i] * ū[i]</li>
-<li>设置 F[i] = ū[i]
-   ```</li>
-</ul>
+<div class="codehilite"><pre><span></span><code><span class="n">对于第i个约束自由度</span><span class="err">：</span>
+
+<span class="o">-</span><span class="w"> </span><span class="n">将K的第i行和第i列移到右端项</span>
+<span class="o">-</span><span class="w"> </span><span class="n">设置</span><span class="w"> </span><span class="n">K</span><span class="o">[</span><span class="n">i,i</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">K</span><span class="o">[</span><span class="n">i,j</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">K</span><span class="o">[</span><span class="n">j,i</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">(</span><span class="n">j</span><span class="err">≠</span><span class="n">i</span><span class="p">)</span>
+<span class="o">-</span><span class="w"> </span><span class="n">修改载荷</span><span class="err">：</span><span class="n">F</span><span class="o">[</span><span class="n">j</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">F</span><span class="o">[</span><span class="n">j</span><span class="o">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">K</span><span class="o">[</span><span class="n">j,i</span><span class="o">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">ū</span><span class="o">[</span><span class="n">i</span><span class="o">]</span>
+<span class="o">-</span><span class="w"> </span><span class="n">设置</span><span class="w"> </span><span class="n">F</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ū</span><span class="o">[</span><span class="n">i</span><span class="o">]</span>
+</code></pre></div>
+
 <ol start="2">
 <li><strong>矩阵形式</strong>：
    原系统：
@@ -821,7 +820,7 @@ $$\lambda^{k+1} = \lambda^k + r g(\mathbf{u}^{k+1})$$
 <details>
 <summary>答案</summary>
 <p>后验误差估计器（Zienkiewicz-Zhu）：
-$$\eta_e^2 = \int_{\Omega_e} (\boldsymbol{\sigma}^<em> - \boldsymbol{\sigma}^h)^T \mathbf{D}^{-1} (\boldsymbol{\sigma}^</em> - \boldsymbol{\sigma}^h) d\Omega$$</p>
+$$\eta_e^2 = \int_{\Omega_e} (\boldsymbol{\sigma}^* - \boldsymbol{\sigma}^h)^T \mathbf{D}^{-1} (\boldsymbol{\sigma}^* - \boldsymbol{\sigma}^h) d\Omega$$</p>
 <p>其中 $\boldsymbol{\sigma}^*$ 是恢复的光滑应力场。</p>
 <p>自适应策略：</p>
 <ol>
